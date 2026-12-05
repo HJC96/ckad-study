@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>08. Service · Ingress · CKAD 오답노트</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/app.js" defer></script>
+</head>
+<body class="note-page">
+<header class="topbar">
+<a class="brand" href="../index.html">CKAD 오답노트</a>
+<span class="crumb">08. Service · Ingress</span>
+<button type="button" class="quiz-toggle" aria-pressed="false" title="오답의 정답과 이유를 흐리게 가린다">정답 가리기</button>
+</header>
+<div class="layout">
+<nav class="toc" aria-label="이 페이지 목차">
+<details open>
+<summary>이 페이지</summary>
+<ol>
+<li><a href="#concepts">개념</a>
+<ol>
+<li><a href="#deployment-vs-service-vs-ingress">Deployment vs Service vs Ingress</a></li>
+<li><a href="#ingress-리소스-kind-ingress">Ingress 리소스 (kind: Ingress)</a></li>
+<li><a href="#ingress-controller">Ingress Controller</a></li>
+<li><a href="#rewrite-target">rewrite-target</a></li>
+</ol>
+</li>
+<li><a href="#labs">🧪 랩 오답</a>
+<ol>
+<li><a href="#ingress-ingress-controller는-어느-네임스페이스에-배포돼-있나"><span class="tag">Ingress</span> Ingress Controller는 어느 네임스페이스에 배포돼 있나?</a></li>
+<li><a href="#ingress-네임스페이스pod-이름은-마음대로-지을-수-있는데-그게-ingress-controller인지-어떻게-장담하나"><span class="tag">Ingress</span> 네임스페이스·Pod 이름은 마음대로 지을 수 있는데, 그게 Ingress Controller인지 어떻게 장담하나?</a></li>
+<li><a href="#ingress-rewrite-target이-뭔가"><span class="tag">Ingress</span> rewrite-target이 뭔가?</a></li>
+</ol>
+</li>
+</ol>
+</details>
+</nav>
+<main class="content">
+<header class="page-head">
+<p class="eyebrow">NOTE 08</p>
+<h1>Service · Ingress</h1>
+<p class="tldr"><span class="label">한 줄 요약</span>Deployment는 Pod를 띄우고, Service는 Pod 묶음에 고정 주소를 주고, Ingress는 외부 요청을 URL별로 Service에 나눈다. Ingress는 <strong>규칙 문서</strong>일 뿐이고, 실제로 일하는 건 <strong>Ingress Controller</strong>(평범한 Deployment)다.</p>
+</header>
+
+<section class="part concepts" id="concepts">
+<h2>개념</h2>
+<section class="concept" id="deployment-vs-service-vs-ingress">
+<h3>Deployment vs Service vs Ingress</h3>
+<p>세 가지는 <strong>역할이 완전히 다르고, 서로 이어져서</strong> 하나의 흐름을 만든다.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>리소스</th><th>역할</th><th>비유 (식당)</th></tr></thead>
+<tbody>
+<tr><td>Deployment</td><td>앱 Pod를 <strong>띄우고 유지</strong>한다</td><td>요리사를 고용하고, 아프면 대체 인력 투입</td></tr>
+<tr><td>Service</td><td>Pod 묶음에 <strong>고정된 주소</strong>를 준다</td><td>주방 대표 전화번호 (요리사가 바뀌어도 번호는 같음)</td></tr>
+<tr><td>Ingress</td><td>외부 요청을 <strong>URL별로 Service에 나눈다</strong></td><td>입구 안내판: "/pizza는 피자 주방, /pasta는 파스타 주방"</td></tr>
+</tbody>
+</table></div>
+<div class="code"><pre><code>사용자: http://shop.com/order
+   │
+   ▼
+[Ingress] (L7)      "/order → order-svc:80"        <span class="n">← 경로를 보고 어느 Service인지 결정</span>
+   │  (Ingress Controller가 실제로 전달)
+   ▼
+[Service]           order-svc (ClusterIP 10.96.1.5:80 → targetPort 8080)
+   │  selector: app=order                           <span class="n">← 라벨로 Pod를 찾아 분산 (L4)</span>
+   ▼
+[Pod] [Pod] [Pod]   app=order, 8080 포트에서 Spring Boot 실행
+   ▲
+[Deployment]        order (replicas: 3, template labels: app=order)   <span class="n">← Pod를 만들고 유지</span></code></pre></div>
+<div class="table-wrap"><table>
+<thead><tr><th></th><th>Deployment</th><th>Service</th><th>Ingress</th></tr></thead>
+<tbody>
+<tr><td>Pod를 만드나</td><td>✅ (ReplicaSet을 거쳐)</td><td>❌</td><td>❌</td></tr>
+<tr><td>자기 자신이 실행되나</td><td>❌ (Pod가 실행됨)</td><td>❌ (iptables 규칙일 뿐)</td><td>❌ (규칙 문서일 뿐, Controller가 실행)</td></tr>
+<tr><td>무엇을 가리키나</td><td>자기가 만든 Pod</td><td><strong>라벨</strong>로 Pod 선택</td><td><strong>이름</strong>으로 Service 지정</td></tr>
+<tr><td>보는 정보</td><td>이미지, replicas, env, 리소스</td><td>IP, 포트</td><td>도메인(host), URL 경로</td></tr>
+<tr><td>네트워크 계층</td><td>-</td><td>L4 (IP + 포트)</td><td>L7 (HTTP 경로, 도메인)</td></tr>
+<tr><td>외부 노출</td><td>❌</td><td>NodePort/LoadBalancer로 가능</td><td>✅ (주 목적)</td></tr>
+<tr><td>없으면</td><td>Pod가 죽으면 끝</td><td>Pod IP가 계속 바뀌어 접속 불가</td><td>서비스마다 외부 입구를 따로 만들어야 함</td></tr>
+</tbody>
+</table></div>
+<ul>
+<li>이미 떠 있는 Pod에 Service를 붙이는 <code>k expose</code>는 <a href="01-kubectl.html">01. kubectl</a> 참고.</li>
+</ul>
+</section>
+
+<section class="concept" id="ingress-리소스-kind-ingress">
+<h3>Ingress 리소스 (<code>kind: Ingress</code>)</h3>
+<p><code>kind: Ingress</code>는 <strong>"이 YAML은 Ingress 리소스다"</strong>라는 선언이다. 앞에서 말한 <strong>규칙 문서(안내판)</strong>를 만드는 것. 이 YAML을 <code>apply</code>하면 API 서버에 규칙이 저장되고, Ingress Controller(traefik, nginx 등)가 그 규칙을 읽어서 실제로 트래픽을 나눠 준다.</p>
+<p><code>kind</code>는 Pod, Deployment, Service처럼 <strong>"어떤 종류의 리소스를 만들지"</strong>를 정하는 필드다.</p>
+<div class="code" data-lang="yaml"><pre><code><span class="k">apiVersion</span>: networking.k8s.io/v1    <span class="c"># Ingress가 속한 API 그룹/버전</span>
+<span class="k">kind</span>: Ingress                       <span class="c"># 리소스 종류: Ingress (규칙 문서)</span>
+<span class="k">metadata</span>:
+  <span class="k">name</span>: minimal-ingress             <span class="c"># 이 규칙의 이름</span>
+<span class="k">spec</span>:
+  <span class="k">ingressClassName</span>: nginx-example   <span class="c"># 어떤 Controller가 처리할지 (IngressClass 이름)</span>
+  <span class="k">rules</span>:
+  - <span class="k">http</span>:                           <span class="c"># host가 없음 → 모든 도메인에 적용 (describe에서 *)</span>
+      <span class="k">paths</span>:
+      - <span class="k">path</span>: /testpath             <span class="c"># 이 경로로 들어오면</span>
+        <span class="k">pathType</span>: Prefix            <span class="c"># /testpath로 "시작하는" 모든 경로 (/testpath/a 포함)</span>
+        <span class="k">backend</span>:
+          <span class="k">service</span>:
+            <span class="k">name</span>: test              <span class="c"># test Service로</span>
+            <span class="k">port</span>:
+              <span class="k">number</span>: 80</code></pre></div>
+<ul>
+<li class="tip">💡 <code>pathType</code>: <code>Prefix</code>(접두사 일치), <code>Exact</code>(정확히 일치), <code>ImplementationSpecific</code>(Controller에 맡김).</li>
+<li class="tip">💡 명령형으로 빠르게 (경로 끝에 <code>*</code>를 붙이면 <code>Prefix</code>, 없으면 <code>Exact</code>):</li>
+</ul>
+<div class="code" data-lang="bash"><pre><code>k create ingress shop --class=nginx \
+  --rule="shop.com/order*=order-svc:80" \
+  --annotation nginx.ingress.kubernetes.io/rewrite-target=/</code></pre></div>
+</section>
+
+<section class="concept" id="ingress-controller">
+<h3>Ingress Controller</h3>
+<p><strong>Ingress 규칙을 읽고 실제로 트래픽을 나눠 주는 프로그램(Pod)</strong>이다.</p>
+<div class="table-wrap"><table>
+<thead><tr><th></th><th>무엇</th><th>비유</th></tr></thead>
+<tbody>
+<tr><td>Ingress (<code>kind: Ingress</code>)</td><td>"이 도메인/경로는 이 Service로"라는 <strong>규칙 문서</strong></td><td>건물 안내판</td></tr>
+<tr><td>Ingress Controller</td><td>그 규칙을 읽고 <strong>실제로 요청을 전달하는 Pod</strong> (nginx 등)</td><td>안내 데스크 직원</td></tr>
+</tbody>
+</table></div>
+<p><strong>Controller가 없으면 Ingress를 만들어도 아무 일도 일어나지 않는다.</strong> 안내판만 붙어 있고 안내할 직원이 없는 상태. Kubernetes에는 Controller가 기본으로 설치돼 있지 않아서 따로 설치해야 한다.</p>
+<div class="code"><pre><code>사용자
+  │  http://shop.com/order
+  ▼
+Ingress Controller Pod (nginx)      <span class="n">← Ingress 규칙을 읽어 nginx 설정으로 변환</span>
+  │  "/order는 order-svc로 보내라" (Ingress 규칙)
+  ▼
+Service: order-svc
+  ▼
+Pod: order-api</code></pre></div>
+<div class="code" data-lang="yaml"><pre><code><span class="k">apiVersion</span>: networking.k8s.io/v1
+<span class="k">kind</span>: Ingress
+<span class="k">metadata</span>:
+  <span class="k">name</span>: shop
+<span class="k">spec</span>:
+  <span class="k">ingressClassName</span>: nginx           <span class="c"># ← 어떤 Controller가 처리할지</span>
+  <span class="k">rules</span>:
+  - <span class="k">host</span>: shop.com
+    <span class="k">http</span>:
+      <span class="k">paths</span>:
+      - <span class="k">path</span>: /order
+        <span class="k">pathType</span>: Prefix
+        <span class="k">backend</span>:
+          <span class="k">service</span>:
+            <span class="k">name</span>: order-svc
+            <span class="k">port</span>:
+              <span class="k">number</span>: 80</code></pre></div>
+<h4 id="controller는-왜-deployment를-조회해서-찾나">Controller는 왜 Deployment를 조회해서 찾나</h4>
+<p>Kubernetes에는 <strong><code>kind: IngressController</code> 같은 전용 리소스가 없기</strong> 때문이다. Ingress Controller는 <strong>평범한 앱 하나</strong>이고, 다른 앱처럼 Deployment(또는 DaemonSet)로 띄운다.</p>
+<div class="code" data-lang="bash"><pre><code>k get ingresscontroller
+<span class="c"># error: the server doesn't have a resource type "ingresscontroller"    ← 이런 리소스는 없음</span></code></pre></div>
+<p>내 Spring Boot 앱과 똑같은 구조다.</p>
+<div class="table-wrap"><table>
+<thead><tr><th></th><th>내 Spring Boot 앱</th><th>Ingress Controller (traefik)</th></tr></thead>
+<tbody>
+<tr><td>정체</td><td>컨테이너 이미지 <code>order-api</code></td><td>컨테이너 이미지 <code>traefik</code></td></tr>
+<tr><td>띄우는 방법</td><td>Deployment</td><td><strong>Deployment</strong> (또는 DaemonSet)</td></tr>
+<tr><td>외부 입구</td><td>Service</td><td>Service (NodePort/LoadBalancer)</td></tr>
+<tr><td>하는 일</td><td>주문 처리</td><td><strong>Ingress 규칙을 읽어서 요청을 Service로 전달</strong></td></tr>
+</tbody>
+</table></div>
+<p>차이는 <strong>하는 일</strong>뿐이다. traefik은 시작하면 API 서버에 "Ingress 리소스 목록 주고, 바뀌면 알려 줘"라고 요청한다. 받은 규칙대로 자기 안의 프록시(라우팅 표)를 설정하고, 들어오는 요청을 나눠 준다.</p>
+<div class="code"><pre><code>API 서버 ──(Ingress 규칙 전달)──▶ traefik Pod
+                                    │ 라우팅 표: /wear → wear-service
+사용자 요청 ──────────────────────▶ traefik Pod ──▶ wear-service ──▶ Pod</code></pre></div>
+<ul>
+<li><strong>"Controller"라는 이름의 의미</strong>: Kubernetes에서 Controller는 <strong>"리소스를 지켜보다가, 거기 적힌 대로 실제 상태를 맞추는 프로그램"</strong>을 말한다.</li>
+</ul>
+</section>
+
+<section class="concept" id="rewrite-target">
+<h3><code>rewrite-target</code></h3>
+<div class="code" data-lang="yaml"><pre><code><span class="k">apiVersion</span>: networking.k8s.io/v1
+<span class="k">kind</span>: Ingress
+<span class="k">metadata</span>:
+  <span class="k">name</span>: critical-ingress
+  <span class="k">namespace</span>: critical-space
+  <span class="k">annotations</span>:
+    <span class="k">nginx.ingress.kubernetes.io/rewrite-target</span>: /
+<span class="k">spec</span>:
+  <span class="k">rules</span>:
+  - <span class="k">http</span>:
+      <span class="k">paths</span>:
+      - <span class="k">backend</span>:
+          <span class="k">service</span>:
+            <span class="k">name</span>: pay-service
+            <span class="k">port</span>:
+              <span class="k">number</span>: 8282
+        <span class="k">path</span>: /pay
+        <span class="k">pathType</span>: Prefix</code></pre></div>
+<p><code>rewrite-target</code>은 Ingress Controller가 <strong>요청 URL의 경로를 바꿔서 Service에 전달</strong>하게 하는 설정이다.</p>
+<p>왜 필요한가: pay 앱은 보통 <strong>자기 경로를 <code>/</code>로</strong> 만들어 둔다. <code>/pay</code>라는 경로가 있다는 걸 앱은 모른다.</p>
+<div class="code"><pre><code>rewrite가 없으면
+사용자 ── GET /pay ──▶ Ingress ── GET /pay ──▶ pay-service
+                                               "나는 /만 있는데? /pay는 몰라" → 404
+
+rewrite-target: / 가 있으면
+사용자 ── GET /pay ──▶ Ingress ── GET / ──▶ pay-service
+                    (경로를 /로 바꿈)      "/ 요청이네" → 200 ✅</code></pre></div>
+<p>Ingress는 <code>/pay</code>라는 경로로 <strong>어느 Service로 보낼지 고르기만</strong> 하고, 앱에 전달할 때는 그 경로를 떼어 낸다. 우체국에서 "서울시 강남구"를 보고 강남 지점으로 보낸 다음, 지점 안에서는 "강남구" 부분을 빼고 배달하는 것과 비슷하다.</p>
+<ul>
+<li class="tip">💡 이 annotation은 <strong>ingress-nginx 전용</strong>이다. Traefik이라면 Middleware(StripPrefix 등)로 같은 일을 한다.</li>
+</ul>
+</section>
+</section>
+
+<section class="part labs" id="labs">
+<h2>🧪 랩 오답</h2>
+<article class="lab" id="ingress-ingress-controller는-어느-네임스페이스에-배포돼-있나">
+<h3><span class="tag">Ingress</span> Ingress Controller는 어느 네임스페이스에 배포돼 있나?</h3>
+<ul>
+<li><strong>보기</strong>: <code>ingress-nginx</code> / <code>traefik</code> / <code>kube-system</code> / <code>default</code></li>
+<li><strong>헷갈린 점</strong>: 이 랩의 기존 버전 정답은 <code>ingress-nginx</code>였다. 그런데 보기에 <code>traefik</code>이 있다. ingress-nginx 유지보수가 끝난 뒤 KodeKloud가 랩을 Traefik으로 바꿨을 수도 있으니, <strong>아래 명령으로 꼭 확인하고 고른다.</strong></li>
+</ul>
+<div class="code" data-lang="bash"><pre><code>k get deploy -A | grep -i -E 'ingress|traefik'
+<span class="c"># ingress-nginx   ingress-nginx-controller   1/1   ...</span>
+<span class="c">#       ↑ 첫 번째 열이 네임스페이스</span>
+
+k get po -A | grep -i -E 'ingress|traefik'    <span class="c"># 혹은 Pod로 찾기</span></code></pre></div>
+<ul>
+<li><strong>확인 요령</strong>:
+<ul>
+<li><code>-A</code>(모든 네임스페이스)로 검색하면 <strong>첫 번째 열(NAMESPACE)</strong>이 답이다.</li>
+<li><code>kube-system</code>과 <code>default</code>는 함정 보기인 경우가 많다. Ingress Controller는 보통 <strong>자기 이름의 네임스페이스</strong>에 따로 설치한다.</li>
+</ul></li>
+</ul>
+</article>
+
+<article class="lab" id="ingress-네임스페이스pod-이름은-마음대로-지을-수-있는데-그게-ingress-controller인지-어떻게-장담하나">
+<h3><span class="tag">Ingress</span> 네임스페이스·Pod 이름은 마음대로 지을 수 있는데, 그게 Ingress Controller인지 어떻게 장담하나?</h3>
+<p><strong>이름만으로는 장담할 수 없다.</strong> 시험과 랩에서는 관례대로 이름을 붙이니까 이름으로 찾아도 대부분 맞지만, 확실히 하려면 <strong>실제로 무엇을 실행하고 무엇을 하는지</strong>를 봐야 한다.</p>
+<p>증거가 강한 순서:</p>
+<ol>
+<li><p><strong>실행 중인 이미지 확인 (가장 확실)</strong>: 이름은 마음대로 지어도, <strong>실제로 돌아가는 프로그램은 이미지가 결정</strong>한다.</p>
+<div class="code" data-lang="bash"><pre><code>k get deploy traefik -n traefik -o jsonpath='{..image}{"\n"}'
+<span class="c"># traefik:v3.x            ← Traefik 프로그램이 실행 중</span>
+
+k get deploy traefik -n traefik -o jsonpath='{..args}{"\n"}'
+<span class="c"># [..."--providers.kubernetesingress"...]    ← Ingress를 읽도록 설정됨</span></code></pre></div>
+<p>이름이 <code>my-app</code>이어도 이미지가 <code>traefik</code>이나 <code>ingress-nginx/controller</code>라면 Controller다.</p></li>
+<li><p><strong>IngressClass 확인</strong>: IngressClass는 "이 클래스는 어떤 Controller가 처리한다"는 등록 정보다.</p>
+<div class="code" data-lang="bash"><pre><code>k get ingressclass
+<span class="c"># NAME      CONTROLLER</span>
+<span class="c"># traefik   traefik.io/ingress-controller    ← 처리하는 Controller 식별자</span></code></pre></div>
+<p>Controller 프로그램은 시작할 때 "나는 <code>traefik.io/ingress-controller</code>다"라고 자기 식별자를 갖고 있다. 그래서 이 값과 일치하는 IngressClass의 Ingress만 처리한다.</p></li>
+<li><p><strong>권한(RBAC) 확인</strong>: Controller는 Ingress를 읽어야 하므로 <strong>클러스터 전체의 Ingress를 조회할 권한</strong>이 있어야 한다.</p></li>
+</ol>
+</article>
+
+<article class="lab" id="ingress-rewrite-target이-뭔가">
+<h3><span class="tag">Ingress</span> <code>rewrite-target</code>이 뭔가?</h3>
+<ul>
+<li class="situation"><strong>상황</strong>: <code>critical-space</code> 네임스페이스의 <code>critical-ingress</code>에 <code>nginx.ingress.kubernetes.io/rewrite-target: /</code> annotation이 붙어 있다.</li>
+<li class="answer"><strong>답</strong>: 위 개념의 <a href="#rewrite-target"><code>rewrite-target</code></a> 참고. <code>/pay</code>로 들어온 요청을 pay-service에는 <code>/</code>로 바꿔서 전달한다.</li>
+</ul>
+</article>
+</section>
+
+<nav class="pager">
+<a class="prev" href="07-job.html"><span>← 이전</span>07. Job</a>
+<a class="next" href="09-networkpolicy.html"><span>다음 →</span>09. NetworkPolicy</a>
+</nav>
+</main>
+</div>
+</body>
+</html>

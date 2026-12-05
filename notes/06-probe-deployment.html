@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>06. Probe · Deployment · CKAD 오답노트</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/app.js" defer></script>
+</head>
+<body class="note-page">
+<header class="topbar">
+<a class="brand" href="../index.html">CKAD 오답노트</a>
+<span class="crumb">06. Probe · Deployment</span>
+<button type="button" class="quiz-toggle" aria-pressed="false" title="오답의 정답과 이유를 흐리게 가린다">정답 가리기</button>
+</header>
+<div class="layout">
+<nav class="toc" aria-label="이 페이지 목차">
+<details open>
+<summary>이 페이지</summary>
+<ol>
+<li><a href="#concepts">개념</a>
+<ol>
+<li><a href="#readinessprobe-vs-livenessprobe">readinessProbe vs livenessProbe</a></li>
+<li><a href="#k-get-deploy의-ready-44">k get deploy의 READY 4/4</a></li>
+<li><a href="#배포-전략-strategytype-rollingupdate">배포 전략: StrategyType: RollingUpdate</a></li>
+<li><a href="#-롤아웃할-때-쓰는-명령">💡 롤아웃할 때 쓰는 명령</a></li>
+</ol>
+</li>
+<li><a href="#labs">🧪 랩 오답</a>
+<ol>
+<li><a href="#readinessliveness-앱이-freeze되면-어떻게-되나"><span class="tag">Readiness/Liveness</span> 앱이 freeze되면 어떻게 되나?</a></li>
+</ol>
+</li>
+</ol>
+</details>
+</nav>
+<main class="content">
+<header class="page-head">
+<p class="eyebrow">NOTE 06</p>
+<h1>Probe · Deployment</h1>
+<p class="tldr"><span class="label">한 줄 요약</span>readiness 실패 → Service에서 빠짐(재시작 X). liveness 실패 → 컨테이너 재시작. 멈춘 컨테이너를 살리는 건 liveness뿐이다.</p>
+</header>
+
+<section class="part concepts" id="concepts">
+<h2>개념</h2>
+<section class="concept" id="readinessprobe-vs-livenessprobe">
+<h3>readinessProbe vs livenessProbe</h3>
+<ul>
+<li><strong>readiness</strong>: "지금 손님 받을 준비 됐어?" → 실패하면 <strong>트래픽을 끊는다</strong></li>
+<li><strong>liveness</strong>: "너 살아 있어?" → 실패하면 <strong>컨테이너를 재시작한다</strong></li>
+</ul>
+<div class="table-wrap"><table>
+<thead><tr><th></th><th>readinessProbe</th><th>livenessProbe</th></tr></thead>
+<tbody>
+<tr><td>질문</td><td>요청을 받을 수 있나?</td><td>프로세스가 멈추지(데드락) 않았나?</td></tr>
+<tr><td>실패하면</td><td>Service 엔드포인트에서 <strong>빠짐</strong> (트래픽 안 옴)</td><td>컨테이너 <strong>재시작</strong> (RESTARTS 증가)</td></tr>
+<tr><td>컨테이너는</td><td>계속 살아 있음</td><td>죽였다가 다시 띄움</td></tr>
+<tr><td>회복되면</td><td>다시 트래픽 받음</td><td>(재시작 후 처음부터)</td></tr>
+<tr><td><code>k get po</code>에서</td><td><code>READY 0/1</code></td><td><code>RESTARTS</code> 숫자 증가</td></tr>
+</tbody>
+</table></div>
+<p class="tip">💡 YAML 모양:</p>
+<div class="code" data-lang="yaml"><pre><code><span class="k">containers</span>:
+- <span class="k">name</span>: web
+  <span class="k">image</span>: webapp
+  <span class="k">readinessProbe</span>:
+    <span class="k">httpGet</span>:
+      <span class="k">path</span>: /ready
+      <span class="k">port</span>: 8080
+    <span class="k">periodSeconds</span>: 5
+  <span class="k">livenessProbe</span>:
+    <span class="k">httpGet</span>:
+      <span class="k">path</span>: /live
+      <span class="k">port</span>: 8080
+    <span class="k">initialDelaySeconds</span>: 80     <span class="c"># 앱이 뜰 때까지 기다렸다가 검사 시작</span>
+    <span class="k">periodSeconds</span>: 10           <span class="c"># 검사 간격</span>
+    <span class="k">failureThreshold</span>: 3         <span class="c"># 연속 몇 번 실패하면 실패로 판정</span></code></pre></div>
+</section>
+
+<section class="concept" id="k-get-deploy의-ready-44">
+<h3><code>k get deploy</code>의 <code>READY 4/4</code></h3>
+<div class="code"><pre><code>$ k get deploy
+NAME       READY   UP-TO-DATE   AVAILABLE   AGE
+frontend   4/4     4            4           2m13s</code></pre></div>
+<p>네, <strong>Pod 개수</strong>다. <code>4/4</code>는 "원하는 Pod 4개 중 4개가 준비 완료"라는 뜻.</p>
+<div class="code"><pre><code>READY  4/4
+       │ └ 원하는 Pod 수 (replicas)
+       └── readinessProbe까지 통과해서 트래픽을 받을 수 있는 Pod 수</code></pre></div>
+<ul>
+<li class="tip">💡 <code>UP-TO-DATE</code>: 최신 Pod 템플릿으로 만들어진 Pod 수, <code>AVAILABLE</code>: 사용자에게 서비스 가능한 Pod 수.</li>
+</ul>
+</section>
+
+<section class="concept" id="배포-전략-strategytype-rollingupdate">
+<h3>배포 전략: <code>StrategyType: RollingUpdate</code></h3>
+<p>Deployment가 <strong>이미지 등을 바꿀 때 Pod를 어떤 방식으로 교체할지</strong> 정하는 설정이다. <code>RollingUpdate</code>는 조금씩 차례로 교체하는 방식이고, 기본값이다.</p>
+<div class="code"><pre><code>$ k describe deploy frontend
+StrategyType:           RollingUpdate
+RollingUpdateStrategy:  25% max unavailable, 25% max surge</code></pre></div>
+<div class="table-wrap"><table>
+<thead><tr><th></th><th>RollingUpdate (기본)</th><th>Recreate</th></tr></thead>
+<tbody>
+<tr><td>방식</td><td>새 Pod를 띄우고 옛 Pod를 내리는 걸 <strong>조금씩 반복</strong></td><td>옛 Pod를 <strong>전부 내린 뒤</strong> 새 Pod를 전부 띄움</td></tr>
+<tr><td>다운타임</td><td>없음</td><td><strong>있음</strong> (전부 내려간 사이)</td></tr>
+<tr><td>옛 버전과 새 버전이 같이 실행되나</td><td>잠깐 같이 실행됨</td><td>절대 같이 안 실행됨</td></tr>
+<tr><td>언제 쓰나</td><td>대부분의 웹 서비스</td><td>DB 스키마가 바뀌어 두 버전이 공존하면 안 될 때</td></tr>
+</tbody>
+</table></div>
+<ul>
+<li class="tip">💡 <code>max unavailable</code>: 업데이트 중 replicas보다 <strong>줄어들어도 되는</strong> Pod 수, <code>max surge</code>: replicas보다 <strong>더 띄워도 되는</strong> Pod 수.</li>
+<li class="tip">💡 ⚠️ Recreate로 바꿀 때는 <code>rollingUpdate:</code> 블록을 지워야 한다. 남아 있으면 저장이 거부된다.</li>
+</ul>
+<div class="code" data-lang="yaml"><pre><code><span class="k">spec</span>:
+  <span class="k">strategy</span>:
+    <span class="k">type</span>: Recreate        <span class="c"># rollingUpdate: 아래 내용은 통째로 삭제</span></code></pre></div>
+</section>
+
+<section class="concept" id="-롤아웃할-때-쓰는-명령">
+<h3>💡 롤아웃할 때 쓰는 명령</h3>
+<div class="code" data-lang="bash"><pre><code>k set image deploy/frontend &lt;컨테이너 이름&gt;=&lt;이미지&gt;:v2   <span class="c"># 이미지 교체 → 롤링 업데이트 시작</span>
+k get pods -w                                             <span class="c"># 교체 과정 지켜보기 (01. kubectl 참고)</span>
+k rollout status deploy/frontend
+k rollout history deploy/frontend
+k rollout undo deploy/frontend                            <span class="c"># 이전 버전으로 되돌리기</span></code></pre></div>
+</section>
+</section>
+
+<section class="part labs" id="labs">
+<h2>🧪 랩 오답</h2>
+<article class="lab" id="readinessliveness-앱이-freeze되면-어떻게-되나">
+<h3><span class="tag">Readiness/Liveness</span> 앱이 freeze되면 어떻게 되나?</h3>
+<ul>
+<li class="situation"><p><strong>상황</strong>: Pod 중 하나에서 앱을 freeze시킨 뒤, Pod 상태와 사용자 영향을 확인하는 문제. 이 랩의 Pod에는 readinessProbe만 있고 livenessProbe는 없다.</p></li>
+<li class="mine"><p><strong>내 답</strong>: "컨테이너가 재시작된다" ❌</p></li>
+<li class="answer"><p><strong>정답</strong>: 사용자는 영향을 받지 않는다 ✅ (힌트 내용으로 추론한 결론)</p></li>
+<li class="why"><p><strong>왜 "컨테이너 재시작"이 오답인가</strong>:</p>
+<ul>
+<li>컨테이너를 자동으로 재시작시키는 건 <strong>liveness probe</strong>다. 앱이 멈추면 liveness가 실패하고, kubelet이 컨테이너를 재시작한다.</li>
+<li>이 랩에는 liveness probe가 <strong>없다.</strong> 그래서 앱이 freeze돼도 재시작되지 않고, 수동으로 재시작하기 전까지 멈춘 상태로 남는다.</li>
+</ul></li>
+<li><p><strong>실제로 일어나는 일</strong>:</p>
+<ol>
+<li>앱이 freeze되면 <strong>readiness probe가 실패</strong>하고, 그 Pod가 <code>NotReady</code>가 된다 (<code>k get pod</code>에서 <code>READY 0/1</code>).</li>
+<li>NotReady Pod는 <strong>Service의 endpoints에서 빠진다.</strong> Service는 Ready인 Pod에만 트래픽을 보내므로, 이후 요청은 정상 Pod로만 간다.</li>
+<li>그래서 curl 테스트를 돌리면 요청이 정상 Pod로만 분산돼 성공하고, 사용자는 영향을 받지 않는다.</li>
+</ol></li>
+<li><p><strong>정리</strong>:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>프로브</th><th>역할</th></tr></thead>
+<tbody>
+<tr><td>readiness</td><td>트래픽을 받을 수 있는지 판단해, 비정상이면 <strong>Service 대상에서 제외</strong> (복구는 안 함)</td></tr>
+<tr><td>liveness</td><td>살아 있는지 판단해, 비정상이면 <strong>컨테이너를 재시작</strong></td></tr>
+</tbody>
+</table></div>
+<p>이 문제는 "readiness만 있으면 트래픽 보호는 되지만 멈춘 컨테이너는 복구되지 않는다"는 걸 보여 주려는 것. 그래서 실무에서는 두 프로브를 같이 설정한다.</p></li>
+<li><p><strong>참고</strong>: readiness probe가 실패로 판정되기까지는 <code>periodSeconds × failureThreshold</code>만큼 시간이 걸린다. 그 사이에는 멈춘 Pod로 간 요청이 지연될 수 있다.</p></li>
+</ul>
+</article>
+</section>
+
+<nav class="pager">
+<a class="prev" href="05-scheduling.html"><span>← 이전</span>05. 스케줄링: taint/toleration, nodeAffinity</a>
+<a class="next" href="07-job.html"><span>다음 →</span>07. Job</a>
+</nav>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>03. command · args · 셸 · CKAD 오답노트</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/app.js" defer></script>
+</head>
+<body class="note-page">
+<header class="topbar">
+<a class="brand" href="../index.html">CKAD 오답노트</a>
+<span class="crumb">03. command · args · 셸</span>
+
+</header>
+<div class="layout">
+<nav class="toc" aria-label="이 페이지 목차">
+<details open>
+<summary>이 페이지</summary>
+<ol>
+<li><a href="#concepts">개념</a>
+<ol>
+<li><a href="#sh--c가-뭔가">sh -c가 뭔가</a></li>
+<li><a href="#왜-굳이-sh를-거치나">왜 굳이 sh를 거치나</a></li>
+<li><a href="#그런데-command-sleep-1200은-왜-잘-되나">그런데 command: ['sleep', '1200']은 왜 잘 되나</a></li>
+<li><a href="#셸-문법--셸sh-bash-zsh이-직접-해석하는-특수-기호와-명령">셸 문법 = 셸(sh, bash, zsh)이 직접 해석하는 특수 기호와 명령</a></li>
+<li><a href="#기준은-pod-안이냐-밖이냐가-아니다">기준은 "Pod 안이냐 밖이냐"가 아니다</a></li>
+<li><a href="#️-진짜-함정-k-exec--변수">⚠️ 진짜 함정: k exec + $변수</a></li>
+<li><a href="#-덧붙임-dockerfile--pod-필드-대응-시험-단골">💡 덧붙임: Dockerfile ↔ Pod 필드 대응 (시험 단골)</a></li>
+</ol>
+</li>
+<li><a href="#labs">🧪 랩 오답</a>
+</li>
+</ol>
+</details>
+</nav>
+<main class="content">
+<header class="page-head">
+<p class="eyebrow">NOTE 03</p>
+<h1>command · args · 셸</h1>
+<p class="tldr"><span class="label">한 줄 요약</span>YAML의 <code>command</code>에는 셸이 없다. 셸 문법(<code>&amp;&amp;</code>, <code>|</code>, <code>&gt;</code>, <code>$</code>)을 쓸 때만 <code>sh -c</code>로 셸을 불러온다. 기준은 "Pod 안이냐 밖이냐"가 아니라 "셸 문법을 쓰느냐"다.</p>
+</header>
+
+<section class="part concepts" id="concepts">
+<h2>개념</h2>
+<section class="concept" id="sh--c가-뭔가">
+<h3><code>sh -c</code>가 뭔가</h3>
+<p><code>sh</code>는 셸 프로그램이고, <code>-c</code>는 <strong>"뒤에 오는 문자열을 명령으로 실행하라"</strong>는 옵션이다.</p>
+<div class="code"><pre><code>sh   -c   'sleep 1200'
+└셸  └명령 문자열을 실행  └실행할 내용 (문자열 하나)</code></pre></div>
+<p>터미널에서 <code>sleep 1200</code>을 직접 치는 것과 같은 효과다.</p>
+</section>
+
+<section class="concept" id="왜-굳이-sh를-거치나">
+<h3>왜 굳이 sh를 거치나</h3>
+<p>Kubernetes의 <code>command</code>는 <strong>셸 없이 프로그램을 바로 실행</strong>한다. 그래서 셸이 해 주던 기능을 쓸 수 없다.</p>
+<div class="code" data-lang="yaml"><pre><code><span class="c"># ❌ 안 됨: "echo"라는 프로그램에 인자 "hello", "&amp;&amp;", "sleep", "3600"을 넘길 뿐</span>
+<span class="k">command</span>: ["echo", "hello", "&amp;&amp;", "sleep", "3600"]
+
+<span class="c"># ✅ 됨: 셸이 &amp;&amp;를 해석해서 두 명령을 차례로 실행</span>
+<span class="k">command</span>: ["sh", "-c", "echo hello &amp;&amp; sleep 3600"]</code></pre></div>
+</section>
+
+<section class="concept" id="그런데-command-sleep-1200은-왜-잘-되나">
+<h3>그런데 <code>command: ['sleep', '1200']</code>은 왜 잘 되나</h3>
+<p><code>sleep</code>은 셸 기능이 아니라 <strong>이미지 안에 실제로 있는 프로그램 파일</strong>이기 때문이다.</p>
+<div class="code" data-lang="bash"><pre><code>k exec &lt;pod&gt; -- which sleep
+<span class="c"># /bin/sleep      ← 실행 파일이 진짜로 있음</span></code></pre></div>
+<p><code>command: ['sleep', '1200']</code>이면 컨테이너 런타임은 이렇게 한다.</p>
+<div class="code"><pre><code>1. PATH(/usr/local/bin:/usr/bin:/bin ...)에서 "sleep" 파일을 찾음 → /bin/sleep
+2. 그 프로그램을 인자 "1200"과 함께 바로 실행</code></pre></div>
+<p>셸을 거치지 않아도 <strong>프로그램 이름 + 인자</strong>만 있으면 실행할 수 있다. 그래서 아래 둘은 결과가 같다(둘 다 20분 동안 자고 끝남). 차이는 중간에 sh를 한 번 거치느냐뿐이라 시험에서는 둘 중 아무거나 써도 된다.</p>
+<div class="code" data-lang="yaml"><pre><code><span class="k">command</span>: ["sleep", "1200"]              <span class="c"># sleep 프로그램을 바로 실행</span>
+<span class="k">command</span>: ["sh", "-c", "sleep 1200"]     <span class="c"># sh를 띄우고, sh가 sleep을 실행</span></code></pre></div>
+<div class="table-wrap"><table>
+<thead><tr><th>명령</th><th>sh 없이</th><th>이유</th></tr></thead>
+<tbody>
+<tr><td><code>['sleep', '1200']</code></td><td>✅</td><td><code>/bin/sleep</code> 프로그램이 있음</td></tr>
+<tr><td><code>['echo', 'hello']</code></td><td>✅</td><td><code>/bin/echo</code> 프로그램이 있음</td></tr>
+<tr><td><code>['echo', 'hi', '&amp;&amp;', 'sleep', '10']</code></td><td>❌</td><td><code>&amp;&amp;</code>는 셸 문법</td></tr>
+</tbody>
+</table></div>
+</section>
+
+<section class="concept" id="셸-문법--셸sh-bash-zsh이-직접-해석하는-특수-기호와-명령">
+<h3>셸 문법 = 셸(sh, bash, zsh)이 직접 해석하는 특수 기호와 명령</h3>
+<p>프로그램에 그대로 전달되지 않고, 셸이 중간에서 의미를 바꿔 처리한다.</p>
+<div class="code" data-lang="bash"><pre><code>sleep 1200
+<span class="c"># "sleep" 프로그램 + 인자 "1200" → 셸이 할 일 없음, 그냥 전달</span>
+
+echo hi &amp;&amp; sleep 1200
+<span class="c"># "&amp;&amp;"는 어떤 프로그램의 인자도 아님</span>
+<span class="c"># 셸이 "앞 명령 성공하면 뒤 명령 실행"으로 해석 → 셸 문법</span></code></pre></div>
+<div class="table-wrap"><table>
+<thead><tr><th>문법</th><th>뜻</th><th>예시</th></tr></thead>
+<tbody>
+<tr><td><code>&amp;&amp;</code></td><td>앞이 성공하면 뒤 실행</td><td><code>mkdir /data &amp;&amp; touch /data/a</code></td></tr>
+<tr><td><code>;</code></td><td>앞 결과와 상관없이 뒤 실행</td><td><code>date; sleep 5</code></td></tr>
+<tr><td><code>|</code> (파이프)</td><td>앞 출력을 뒤 입력으로</td><td><code>cat log | grep ERROR</code></td></tr>
+<tr><td><code>&gt;</code> / <code>&gt;&gt;</code></td><td>출력을 파일에 쓰기 / 이어 쓰기</td><td><code>echo hi &gt; /tmp/a.txt</code></td></tr>
+<tr><td><code>$변수</code></td><td>변수 값으로 바꾸기</td><td><code>echo $HOSTNAME</code></td></tr>
+<tr><td><code>&amp;</code></td><td>백그라운드 실행</td><td><code>sleep 600 &amp;</code></td></tr>
+<tr><td><code>*</code></td><td>파일 이름 패턴</td><td><code>ls /tmp/*.log</code></td></tr>
+<tr><td><code>while</code>, <code>for</code>, <code>if</code></td><td>반복, 조건</td><td><code>while true; do date; sleep 5; done</code></td></tr>
+<tr><td><code>cd</code>, <code>export</code></td><td>셸 내장 명령 (프로그램 파일이 없음)</td><td><code>cd /tmp</code></td></tr>
+</tbody>
+</table></div>
+</section>
+
+<section class="concept" id="기준은-pod-안이냐-밖이냐가-아니다">
+<h3>기준은 "Pod 안이냐 밖이냐"가 아니다</h3>
+<p>헷갈렸던 질문: "Pod 안에서 실행되려면 <code>sh -c</code>를 해야 하고, 밖에서 실행되는 명령은 <code>sh -c</code> 없어도 된다는 말이야?" → <strong>아니다.</strong> 기준은 셸 문법을 쓰느냐다.</p>
+<div class="table-wrap"><table>
+<thead><tr><th></th><th>셸 문법 없음 (<code>sleep 1200</code>)</th><th>셸 문법 있음 (<code>echo hi &amp;&amp; sleep 10</code>)</th></tr></thead>
+<tbody>
+<tr><td>YAML <code>command</code></td><td><code>sh -c</code> 없어도 됨</td><td><strong><code>sh -c</code> 필요</strong></td></tr>
+<tr><td><code>k exec</code></td><td><code>sh -c</code> 없어도 됨</td><td><strong><code>sh -c</code> 필요</strong></td></tr>
+<tr><td>내 터미널(Mac)</td><td>그냥 됨</td><td>그냥 됨</td></tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>내 터미널</strong>: 셸을 "안 쓰는" 게 아니라 <strong>이미 셸(zsh) 안에 있어서</strong> 따로 부를 필요가 없다. 내가 치는 모든 명령은 zsh가 먼저 해석하니까, <code>sh -c</code>를 붙인 것과 같은 상태다.</li>
+<li><strong>YAML <code>command</code></strong>: 셸이 없는 상태에서 프로그램을 바로 실행한다. 그래서 셸 문법이 필요하면 직접 <code>sh -c</code>로 셸을 불러와야 한다.</li>
+</ul>
+<div class="code"><pre><code>내 터미널 = 이미 셸 안     → 그냥 치면 됨
+YAML      = 셸 없음       → 셸 문법 쓸 때만 sh -c로 셸을 불러옴</code></pre></div>
+</section>
+
+<section class="concept" id="️-진짜-함정-k-exec--변수">
+<h3>⚠️ 진짜 함정: <code>k exec</code> + <code>$변수</code></h3>
+<p><code>k exec</code>는 명령을 <strong>내 터미널에서 친다</strong>는 게 문제다. 셸 문법을 그대로 쓰면 <strong>내 터미널의 셸이 먼저 가로채서</strong> 엉뚱한 결과가 나온다.</p>
+<div class="code" data-lang="bash"><pre><code>k exec mypod -- echo $HOSTNAME
+<span class="c"># → 내 터미널 쪽 셸이 먼저 치환한 값이 넘어감 (Pod의 호스트 이름이 아님)</span>
+
+k exec mypod -- sh -c 'echo $HOSTNAME'
+<span class="c"># → Pod의 호스트 이름 (작은따옴표라 내 셸은 손대지 않고, Pod 안의 sh가 치환)</span></code></pre></div>
+<ul>
+<li class="tip">💡 리다이렉트도 똑같다. <code>k exec mypod -- echo hi &gt; a.txt</code>는 Pod가 아니라 <strong>내 컴퓨터</strong>에 <code>a.txt</code>를 만든다. Pod 안에 쓰려면 <code>k exec mypod -- sh -c 'echo hi &gt; /tmp/a.txt'</code>.</li>
+</ul>
+</section>
+
+<section class="concept" id="-덧붙임-dockerfile--pod-필드-대응-시험-단골">
+<h3>💡 덧붙임: Dockerfile ↔ Pod 필드 대응 (시험 단골)</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Dockerfile</th><th>Pod YAML</th><th><code>docker run</code>에서 덮어쓰기</th></tr></thead>
+<tbody>
+<tr><td><code>ENTRYPOINT</code></td><td><code>command</code></td><td><code>--entrypoint</code></td></tr>
+<tr><td><code>CMD</code></td><td><code>args</code></td><td>이미지 이름 뒤에 오는 인자</td></tr>
+</tbody>
+</table></div>
+<div class="code" data-lang="yaml"><pre><code><span class="c"># 이미지가 ENTRYPOINT ["sleep"], CMD ["5"] 라면</span>
+<span class="k">spec</span>:
+  <span class="k">containers</span>:
+  - <span class="k">name</span>: ubuntu
+    <span class="k">image</span>: ubuntu-sleeper
+    <span class="k">args</span>: ["10"]        <span class="c"># CMD만 덮어씀 → sleep 10</span></code></pre></div>
+<ul>
+<li><code>args</code>, <code>command</code>의 값은 <strong>문자열 배열</strong>이다. 숫자도 따옴표로 감싼다(<code>["10"]</code>). <code>[10]</code>이라고 쓰면 에러.</li>
+<li>명령형으로 만들 때:</li>
+</ul>
+<div class="code" data-lang="bash"><pre><code>k run nginx --image=nginx -- &lt;arg1&gt; &lt;arg2&gt;              <span class="c"># 기본 command는 그대로, args만 지정</span>
+k run nginx --image=nginx --command -- &lt;cmd&gt; &lt;arg1&gt;     <span class="c"># command 자체를 지정</span></code></pre></div>
+</section>
+</section>
+
+<section class="part labs" id="labs">
+<h2>🧪 랩 오답</h2>
+<p>아직 없음. 새 오답은 <a href="../index.html#오답-추가하는-법">템플릿</a>대로 여기에 추가.</p>
+</section>
+
+<nav class="pager">
+<a class="prev" href="02-docker.html"><span>← 이전</span>02. Docker</a>
+<a class="next" href="04-secret-resource-security.html"><span>다음 →</span>04. Secret · 리소스 · 보안 설정</a>
+</nav>
+</main>
+</div>
+</body>
+</html>

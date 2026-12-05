@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CKAD 오답노트</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/app.js" defer></script>
+</head>
+<body class="home-page">
+<header class="topbar">
+<a class="brand" href="index.html">CKAD 오답노트</a>
+</header>
+
+<main class="wrap">
+
+<header class="hero">
+<h1>CKAD 오답노트</h1>
+<p>KodeKloud CKAD 강의(Udemy Labs)의 랩을 풀면서 <strong>몰랐던 개념</strong>과 <strong>틀린 문제</strong>를 모아 둔 노트. Notion에 쌓아 둔 랩 스크린샷과 메모를 주제별로 옮겨 정리했다.</p>
+<ul class="legend">
+<li>명령어의 <code>k</code>는 <code>alias k=kubectl</code></li>
+<li>❌ 내 답 · ✅ 정답 · ⚠️ 함정 · 💡 Notion 원본에는 없었지만 같이 알아 두면 좋은 덧붙임</li>
+<li>노트 오른쪽 위 <strong>정답 가리기</strong>를 켜면 오답 카드의 정답과 이유가 흐려진다. 하나씩 눌러서 확인.</li>
+</ul>
+</header>
+
+<section id="노트">
+<h2>노트</h2>
+<div class="cards">
+<a class="card" href="notes/01-kubectl.html"><span class="num">01</span><span class="title">kubectl 기본기</span><span class="kw">exec, logs, 여러 리소스 한 번에 get, -w, Pod의 네임스페이스 찾기, replace --force, expose, describe vs explain</span></a>
+<a class="card" href="notes/02-docker.html"><span class="num">02</span><span class="title">Docker</span><span class="kw">Dockerfile 빌드 vs 실행, docker build -t, -p 포트 매핑, /etc/os-release</span></a>
+<a class="card" href="notes/03-command-shell.html"><span class="num">03</span><span class="title">command · args · 셸</span><span class="kw">sh -c, 셸 문법, k exec + $변수 함정, ENTRYPOINT/CMD ↔ command/args</span></a>
+<a class="card" href="notes/04-secret-resource-security.html"><span class="num">04</span><span class="title">Secret · 리소스 · 보안 설정</span><span class="kw">data vs stringData, Secret type, Mi vs M, capabilities(SYS_TIME), automountServiceAccountToken</span></a>
+<a class="card" href="notes/05-scheduling.html"><span class="num">05</span><span class="title">스케줄링: taint/toleration, nodeAffinity</span><span class="kw">taint 효과, toleration, affinity 종류, operator: Exists</span></a>
+<a class="card" href="notes/06-probe-deployment.html"><span class="num">06</span><span class="title">Probe · Deployment</span><span class="kw">readiness vs liveness, READY 4/4, RollingUpdate vs Recreate</span></a>
+<a class="card" href="notes/07-job.html"><span class="num">07</span><span class="title">Job</span><span class="kw">backoffLimit, completions, parallelism</span></a>
+<a class="card" href="notes/08-service-ingress.html"><span class="num">08</span><span class="title">Service · Ingress</span><span class="kw">Deployment/Service/Ingress 역할, Ingress Controller 찾기, IngressClass, rewrite-target</span></a>
+<a class="card" href="notes/09-networkpolicy.html"><span class="num">09</span><span class="title">NetworkPolicy</span><span class="kw">Ingress/Egress, 화이트리스트, ping(ICMP), egress to: + DNS 53, AND vs OR</span></a>
+<a class="card" href="notes/10-storage.html"><span class="num">10</span><span class="title">스토리지: PV · PVC · StorageClass</span><span class="kw">PV/PVC 바인딩 규칙, reclaim policy, pvc-protection, StorageClass, VolumeBindingMode</span></a>
+<a class="card" href="notes/11-kubeconfig-rbac.html"><span class="num">11</span><span class="title">kubeconfig · RBAC · 사용자</span><span class="kw">context, Role/RoleBinding, apiGroups: [""], ClusterRole, 401 vs 403, can-i --as</span></a>
+<a class="card" href="notes/12-admission-controller.html"><span class="num">12</span><span class="title">Admission Controller · Webhook</span><span class="kw">요청이 거치는 세 관문, 내장 admission vs Webhook Configuration, enable/disable-admission-plugins, rules, failurePolicy, TLS Secret</span><span class="badge">12/05 추가</span></a>
+<a class="card" href="notes/13-api-versions.html"><span class="num">13</span><span class="title">API 버전 · alpha API 켜기</span><span class="kw">Major.Minor.Patch, preferred version, kubectl proxy, --runtime-config, crictl</span><span class="badge">12/05 추가</span></a>
+</div>
+</section>
+
+<section id="체크리스트" class="checklist">
+<h2>시험 직전 체크리스트</h2>
+<p>한 줄씩 읽고 "왜?"가 바로 떠오르지 않으면 링크된 노트로.</p>
+
+<h3>kubectl · 셸</h3>
+<ol>
+<li>문제 맨 위의 context 전환(또는 ssh) 명령부터 실행한다. 다른 클러스터에서 풀면 맞게 풀어도 0점 <a class="ref" href="notes/11-kubeconfig-rbac.html#kubeconfig-구조">11</a></li>
+<li><code>NotFound</code>가 나오면 <code>-n &lt;네임스페이스&gt;</code>를 빠뜨렸는지부터 본다 <a class="ref" href="notes/01-kubectl.html">01</a></li>
+<li><code>-o wide</code>는 네임스페이스를 보여 주지 않는다. Pod가 어느 네임스페이스에 있는지는 <code>k get po -A | grep &lt;이름&gt;</code> <a class="ref" href="notes/01-kubectl.html#pod의-네임스페이스-보는-법">01</a></li>
+<li>떠 있는 Pod는 대부분의 필드를 고칠 수 없다. <code>k edit</code>이 거부하면 저장된 <code>/tmp/kubectl-edit-*.yaml</code>로 <code>k replace --force -f</code> <a class="ref" href="notes/01-kubectl.html">01</a></li>
+<li>필드 이름이나 위치가 헷갈리면 <code>k explain pod.spec --recursive | grep -B5 -A5 &lt;필드&gt;</code> <span class="badge">12/05</span> <a class="ref" href="notes/01-kubectl.html#kubectl-describe-vs-kubectl-explain">01</a></li>
+<li><code>command</code>/<code>args</code>는 셸을 거치지 않는다. <code>&amp;&amp;</code>, <code>|</code>, <code>&gt;</code>, <code>$VAR</code>를 쓰려면 <code>sh -c '...'</code> <a class="ref" href="notes/03-command-shell.html">03</a></li>
+<li><code>k exec &lt;pod&gt; -- echo $HOSTNAME</code>의 <code>$HOSTNAME</code>은 <strong>내 터미널 셸</strong>이 먼저 바꿔 버린다. <code>k exec &lt;pod&gt; -- sh -c 'echo $HOSTNAME'</code> <a class="ref" href="notes/03-command-shell.html">03</a></li>
+</ol>
+
+<h3>설정 · 보안</h3>
+<ol start="8">
+<li>메모리 단위 <code>Mi</code>(1024²)와 <code>M</code>(1000²)는 다르고, 소문자 <code>m</code>은 밀리(1/1000)다 <a class="ref" href="notes/04-secret-resource-security.html">04</a></li>
+<li>TLS Secret은 YAML 대신 <code>k create secret tls &lt;이름&gt; --cert=&lt;파일&gt; --key=&lt;파일&gt;</code> <span class="badge">12/05</span> <a class="ref" href="notes/12-admission-controller.html#webhook-웹훅-서버용-tls-secret-만들기">12</a></li>
+</ol>
+
+<h3>스케줄링 · 배포</h3>
+<ol start="10">
+<li>toleration은 "그 노드에 가도 된다"는 허락일 뿐, 그 노드로 <strong>보내지는</strong> 않는다. 보내려면 nodeAffinity <a class="ref" href="notes/05-scheduling.html">05</a></li>
+<li>값이 빈 라벨(<code>node-role.kubernetes.io/control-plane=</code>)은 <code>operator: Exists</code> <a class="ref" href="notes/05-scheduling.html">05</a></li>
+<li>readiness 실패 = 트래픽만 끊김(재시작 없음), liveness 실패 = 컨테이너 재시작 <a class="ref" href="notes/06-probe-deployment.html">06</a></li>
+</ol>
+
+<h3>네트워크</h3>
+<ol start="13">
+<li>NetworkPolicy에 <code>ports:</code>가 있으면 그 포트만 열린다. ping(ICMP)도 막힌다 <a class="ref" href="notes/09-networkpolicy.html">09</a></li>
+<li>Egress 규칙은 <code>from:</code>이 아니라 <code>to:</code>. DNS(53, UDP/TCP)도 열어야 Service 이름으로 접속된다 <a class="ref" href="notes/09-networkpolicy.html">09</a></li>
+<li>NetworkPolicy의 <code>Ingress</code>는 "들어오는 방향"이라는 뜻일 뿐, <code>kind: Ingress</code>와는 무관 <a class="ref" href="notes/09-networkpolicy.html">09</a></li>
+<li>Ingress 리소스는 Controller가 있어야 동작한다. 찾기: <code>k get deploy -A | grep -i -E 'ingress|traefik'</code> <a class="ref" href="notes/08-service-ingress.html">08</a></li>
+</ol>
+
+<h3>스토리지</h3>
+<ol start="17">
+<li>PV 바인딩에 이름은 상관없다. 용량·accessModes·storageClassName 등이 맞아야 한다. Pending PVC는 describe의 <code>Access Modes:</code>가 비어 있으니 <code>-o yaml</code>로 본다 <a class="ref" href="notes/10-storage.html">10</a></li>
+<li>Pod가 쓰고 있는 PVC는 지워도 <code>Terminating</code>에서 멈춘다(pvc-protection). Pod를 지워야 끝난다 <a class="ref" href="notes/10-storage.html">10</a></li>
+</ol>
+
+<h3>권한 · API 서버</h3>
+<ol start="19">
+<li>Role의 <code>apiGroups: [""]</code>는 core 그룹(pods, configmaps, secrets…). nodes·PV처럼 네임스페이스가 없는 리소스는 ClusterRole로 <a class="ref" href="notes/11-kubeconfig-rbac.html">11</a></li>
+<li>Kubernetes에는 사용자 객체가 없다. 인증 실패는 401, 권한 없음은 403 <a class="ref" href="notes/11-kubeconfig-rbac.html#인증401과-인가403">11</a></li>
+<li><code>k auth can-i ... --as &lt;이름&gt;</code>은 이름에 오타가 있어도 에러 없이 <code>no</code>가 나온다 <a class="ref" href="notes/11-kubeconfig-rbac.html">11</a></li>
+<li>RBAC는 "누가 어떤 리소스에 무엇을"까지만 본다. 요청 내용(이미지, root 실행 등)을 보고 막거나 고치는 건 Admission Controller <span class="badge">12/05</span> <a class="ref" href="notes/12-admission-controller.html#요청이-api-서버에서-거치는-세-관문">12</a></li>
+<li>내장 admission controller는 <code>kubectl get</code>으로 안 보인다. <code>/etc/kubernetes/manifests/kube-apiserver.yaml</code>의 <code>--enable-admission-plugins</code>, <code>--disable-admission-plugins</code>를 본다 <span class="badge">12/05</span> <a class="ref" href="notes/12-admission-controller.html#켜져-있는-admission-controller-확인하기">12</a></li>
+<li>웹훅의 <code>failurePolicy</code> 기본값은 <code>Fail</code>. 웹훅 서버가 죽어 있으면 Pod 생성도 거부된다 <span class="badge">12/05</span> <a class="ref" href="notes/12-admission-controller.html#webhook-rules가-뜻하는-것-그리고-웹훅이-호출되는-경우">12</a></li>
+<li>"Kubernetes API version 1.22.2"는 릴리스 버전(Major.Minor.Patch)이다. YAML의 <code>apiVersion</code>이 아니다 <span class="badge">12/05</span> <a class="ref" href="notes/13-api-versions.html#kubernetes-버전-번호-majorminorpatch">13</a></li>
+<li>preferred version은 <code>kubectl proxy --port=8001 &amp;</code> 다음 <code>curl localhost:8001/apis/&lt;그룹&gt;</code>의 <code>preferredVersion</code> <span class="badge">12/05</span> <a class="ref" href="notes/13-api-versions.html#api-그룹과-preferred-version">13</a></li>
+<li>alpha API는 kube-apiserver manifest에 <code>--runtime-config=&lt;그룹&gt;/&lt;버전&gt;</code>을 추가해 켠다. 백업은 manifests 폴더 밖에 <span class="badge">12/05</span> <a class="ref" href="notes/13-api-versions.html#api-버전-controlplane에서-rbacauthorizationk8siov1alpha1-켜기">13</a></li>
+</ol>
+</section>
+
+<section id="다시-볼-것">
+<h2>다시 볼 것</h2>
+<ul class="todo">
+<li><label><input type="checkbox" data-key="lab-7-8"> <a href="https://app.kodekloud.com/learn/course/udemy-labs-certified-kubernetes-application-developer/module/36d5e40b-50cf-40e5-ba07-eddc440fa525/lesson/e796ecca-b629-4b60-928a-693a55a99e31" target="_blank" rel="noopener">KodeKloud 랩</a>의 7, 8번 다시 풀기 <span class="muted">(Notion 메모: "복습필요 7, 8")</span></label></li>
+<li><label><input type="checkbox" data-key="review-1212"> 12/12에 <a href="https://app.kodekloud.com/learn/course/udemy-labs-certified-kubernetes-application-developer/module/36d5e40b-50cf-40e5-ba07-eddc440fa525/lesson/2a8ffcb3-d94b-4d7e-bd60-d400f8cf0ff7" target="_blank" rel="noopener">KodeKloud 랩</a> 복습 <span class="muted">(Notion 메모: "12/12 복습")</span></label></li>
+</ul>
+<p class="muted">체크 상태는 이 브라우저에만 저장된다.</p>
+</section>
+
+<section id="오답-추가하는-법">
+<h2>오답 추가하는 법</h2>
+<ol>
+<li>주제에 맞는 노트 파일(<code>notes/*.html</code>)을 열어 <code>&lt;section class="part labs" id="labs"&gt;</code> 안에 아래 템플릿을 붙여 넣고 채운다. 비어 있는 노트라면 "아직 없음" 문단을 지운다.</li>
+<li>목차(왼쪽 "이 페이지")에도 보이게 하려면 <code>&lt;nav class="toc"&gt;</code>의 <code>labs</code> 항목 아래에 <code>&lt;li&gt;&lt;a href="#고유-id"&gt;…&lt;/a&gt;&lt;/li&gt;</code>를 추가한다.</li>
+<li>맞는 노트가 없으면 비슷한 노트를 복사해 <code>notes/14-주제.html</code>을 만들고, 이 페이지의 카드와 앞 노트의 "다음" 링크를 고친다.</li>
+<li>코드 안의 <code>&lt;</code>, <code>&gt;</code>, <code>&amp;</code>는 <code>&amp;lt;</code>, <code>&amp;gt;</code>, <code>&amp;amp;</code>로 바꿔 쓴다.</li>
+</ol>
+<div class="code" data-lang="html"><pre><code>&lt;article class="lab" id="고유-id"&gt;
+&lt;h3&gt;&lt;span class="tag"&gt;주제&lt;/span&gt; 한 줄 요약 &lt;span class="badge"&gt;MM/DD 추가&lt;/span&gt;&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li class="situation"&gt;&lt;strong&gt;상황&lt;/strong&gt;: &lt;/li&gt;
+&lt;li class="mine"&gt;&lt;strong&gt;내 답&lt;/strong&gt;: ❌&lt;/li&gt;
+&lt;li class="answer"&gt;&lt;strong&gt;정답&lt;/strong&gt;: ✅&lt;/li&gt;
+&lt;li class="why"&gt;&lt;strong&gt;왜&lt;/strong&gt;: &lt;/li&gt;
+&lt;li class="next"&gt;&lt;strong&gt;다음엔&lt;/strong&gt;: &lt;/li&gt;
+&lt;/ul&gt;
+&lt;div class="code" data-lang="bash"&gt;&lt;pre&gt;&lt;code&gt;k get po -A&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/article&gt;</code></pre></div>
+</section>
+
+<section id="업데이트-기록">
+<h2>업데이트 기록</h2>
+<ul class="history">
+<li><strong>2026-12-05</strong>: 노트를 Markdown에서 HTML로 옮김. Notion에 새로 올린 스크린샷 10장을 정리해 <a href="notes/12-admission-controller.html">12. Admission Controller · Webhook</a>, <a href="notes/13-api-versions.html">13. API 버전 · alpha API 켜기</a>를 추가하고, 01에 describe vs explain, 04와 11에 연결 링크를 넣음. 새로 들어간 부분에는 <span class="badge">12/05 추가</span> 표시.</li>
+<li><strong>2026-12-04</strong>: Notion Lab 페이지의 스크린샷 67장과 메모로 첫 정리.</li>
+</ul>
+</section>
+
+</main>
+</body>
+</html>
