@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10. 스토리지: PV · PVC · StorageClass · CKAD 오답노트</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/app.js" defer></script>
+</head>
+<body class="note-page">
+<header class="topbar">
+<a class="brand" href="../index.html">CKAD 오답노트</a>
+<span class="crumb">10. 스토리지: PV · PVC · StorageClass</span>
+<button type="button" class="quiz-toggle" aria-pressed="false" title="오답의 정답과 이유를 흐리게 가린다">정답 가리기</button>
+</header>
+<div class="layout">
+<nav class="toc" aria-label="이 페이지 목차">
+<details open>
+<summary>이 페이지</summary>
+<ol>
+<li><a href="#concepts">개념</a>
+<ol>
+<li><a href="#pv-vs-pvc">PV vs PVC</a></li>
+<li><a href="#pv의-nfs">PV의 nfs:</a></li>
+<li><a href="#persistentvolumereclaimpolicy">persistentVolumeReclaimPolicy</a></li>
+<li><a href="#pvc--pv-바인딩-규칙">PVC ↔ PV 바인딩 규칙</a></li>
+<li><a href="#storageclass">StorageClass</a></li>
+</ol>
+</li>
+<li><a href="#labs">🧪 랩 오답</a>
+<ol>
+<li><a href="#pvpvc-pvc가-사용-가능한-pv에-바인딩되지-않는-이유는--이름-불일치를-골라서-"><span class="tag">PV/PVC</span> PVC가 사용 가능한 PV에 바인딩되지 않는 이유는? — "이름 불일치"를 골라서 ❌</a></li>
+<li><a href="#pvpvc-pvc를-지워-보고-무슨-일이-일어나는지-보라--정답은-맞혔지만-문제와-답이-이해가-안-됨"><span class="tag">PV/PVC</span> PVC를 지워 보고 무슨 일이 일어나는지 보라 — 정답은 맞혔지만 문제와 답이 이해가 안 됨</a></li>
+</ol>
+</li>
+</ol>
+</details>
+</nav>
+<main class="content">
+<header class="page-head">
+<p class="eyebrow">NOTE 10</p>
+<h1>스토리지: PV · PVC · StorageClass</h1>
+<p class="tldr"><span class="label">한 줄 요약</span>PV는 실제 저장 공간(클러스터 범위), PVC는 사용 신청서(네임스페이스 범위). 바인딩은 <strong>이름이 아니라 조건</strong>(accessModes·용량·storageClassName)으로 맺어진다. Pod가 쓰는 PVC는 지워도 <code>Terminating</code>에서 멈춘다.</p>
+</header>
+
+<section class="part concepts" id="concepts">
+<h2>개념</h2>
+<section class="concept" id="pv-vs-pvc">
+<h3>PV vs PVC</h3>
+<div class="table-wrap"><table>
+<thead><tr><th></th><th>PersistentVolume (PV)</th><th>PersistentVolumeClaim (PVC)</th></tr></thead>
+<tbody>
+<tr><td>한 줄</td><td><strong>실제 저장 공간</strong></td><td><strong>저장 공간 사용 신청서</strong></td></tr>
+<tr><td>누가 만드나</td><td>관리자 (또는 StorageClass가 자동으로)</td><td>개발자</td></tr>
+<tr><td>적는 내용</td><td>"NFS 서버의 이 폴더, 5Gi" (어디에, 얼마나 있나)</td><td>"3Gi, RWX 필요해요" (얼마나 필요한가)</td></tr>
+<tr><td>범위</td><td><strong>클러스터 전체</strong> (네임스페이스 없음)</td><td><strong>네임스페이스</strong> 안</td></tr>
+<tr><td>Pod가 직접 쓰나</td><td>❌</td><td>✅ Pod는 PVC 이름만 지정</td></tr>
+</tbody>
+</table></div>
+<p>주차장 비유로 보면:</p>
+<div class="code"><pre><code>PV     = 주차 자리 (관리자가 미리 그어 둔 칸: "B1-23번, 대형차 가능")
+PVC    = 주차권 신청 ("중형차 한 대 자리 주세요")
+바인딩 = 조건에 맞는 자리를 배정 (1:1, 한 자리에 한 차)
+Pod    = 차 (주차권만 보여 주면 됨, 몇 번 칸인지 몰라도 됨)</code></pre></div>
+<p class="tip">💡 Pod에서는 이렇게 PVC 이름만 적는다:</p>
+<div class="code" data-lang="yaml"><pre><code><span class="k">spec</span>:
+  <span class="k">containers</span>:
+  - <span class="k">name</span>: app
+    <span class="k">image</span>: nginx
+    <span class="k">volumeMounts</span>:
+    - <span class="k">name</span>: data
+      <span class="k">mountPath</span>: /log
+  <span class="k">volumes</span>:
+  - <span class="k">name</span>: data
+    <span class="k">persistentVolumeClaim</span>:
+      <span class="k">claimName</span>: claim-log-1</code></pre></div>
+<p class="tip">💡 accessModes 약자: <code>ReadWriteOnce</code>(RWO, 한 노드에서 읽기·쓰기) / <code>ReadOnlyMany</code>(ROX) / <code>ReadWriteMany</code>(RWX, 여러 노드에서 동시에 읽기·쓰기) / <code>ReadWriteOncePod</code>(RWOP, Pod 하나만)</p>
+</section>
+
+<section class="concept" id="pv의-nfs">
+<h3>PV의 <code>nfs:</code></h3>
+<p><strong>NFS(Network File System)는 네트워크로 공유하는 폴더다.</strong> 파일 서버 한 대가 폴더를 공유하면, 다른 서버들이 그 폴더를 <strong>자기 디스크처럼</strong> 마운트해서 쓴다. 윈도우의 "네트워크 드라이브"와 비슷하다.</p>
+<p>PV의 <code>nfs:</code> 항목은 <strong>"이 볼륨의 실제 저장 위치는 NFS 서버의 이 폴더다"</strong>라는 뜻이다.</p>
+<div class="code" data-lang="yaml"><pre><code><span class="k">apiVersion</span>: v1
+<span class="k">kind</span>: PersistentVolume
+<span class="k">metadata</span>:
+  <span class="k">name</span>: pv-nfs
+<span class="k">spec</span>:
+  <span class="k">capacity</span>:
+    <span class="k">storage</span>: 5Gi
+  <span class="k">accessModes</span>:
+  - ReadWriteMany            <span class="c"># 여러 노드에서 동시에 읽고 쓰기 가능</span>
+  <span class="k">nfs</span>:
+    <span class="k">server</span>: 10.0.0.50        <span class="c"># NFS 서버 주소</span>
+    <span class="k">path</span>: /exports/data      <span class="c"># 서버에서 공유하는 폴더</span></code></pre></div>
+</section>
+
+<section class="concept" id="persistentvolumereclaimpolicy">
+<h3><code>persistentVolumeReclaimPolicy</code></h3>
+<p><strong>PVC를 지웠을 때 PV(와 데이터)를 어떻게 처리할지</strong> 정하는 설정이다. 주차권을 반납한 뒤 그 자리를 어떻게 할지 정하는 것과 같다.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>값</th><th>PVC 삭제 후 PV</th><th>데이터</th><th>기본값인 경우</th></tr></thead>
+<tbody>
+<tr><td><code>Retain</code></td><td><strong>Released</strong> 상태로 남음</td><td><strong>보존</strong></td><td>손으로 만든 PV</td></tr>
+<tr><td><code>Delete</code></td><td>PV도 삭제</td><td>실제 디스크까지 <strong>삭제</strong></td><td>StorageClass로 자동 생성된 PV</td></tr>
+<tr><td><code>Recycle</code></td><td>데이터만 지우고 재사용</td><td>삭제 (<code>rm -rf</code>)</td><td>⚠️ 지원 중단 (쓰지 마세요)</td></tr>
+</tbody>
+</table></div>
+<p>Retain의 동작:</p>
+<div class="code"><pre><code>PVC 삭제
+  ▼
+PV 상태: Bound → Released       <span class="n">← 데이터는 그대로 남아 있음</span>
+  ▼
+새 PVC를 만들어도 이 PV에 바인딩 안 됨 ❌
+  (이전 PVC의 흔적 claimRef가 남아 있어서)
+  ▼
+관리자가 직접 정리해야 함:
+  - 데이터 백업 후 PV 삭제, 또는
+  - claimRef를 지워서 다시 Available로 만들기</code></pre></div>
+<div class="code" data-lang="bash"><pre><code>k get pv
+<span class="c"># NAME     CAPACITY   RECLAIM POLICY   STATUS     CLAIM</span>
+<span class="c"># pv-log   100Mi      Retain           Released   default/claim-log</span>
+
+k patch pv pv-log -p '{"spec":{"claimRef":null}}'     <span class="c"># 다시 Available로</span></code></pre></div>
+<p><strong>왜 Retain을 쓰나?</strong> 실수로 PVC를 지워도 <strong>DB 데이터 같은 중요한 데이터가 날아가지 않게</strong> 하기 위해서다.</p>
+</section>
+
+<section class="concept" id="pvc--pv-바인딩-규칙">
+<h3>PVC ↔ PV 바인딩 규칙</h3>
+<p>accessMode는 <strong>짝을 정하는 기준이 아니라 "후보를 걸러 내는 조건"</strong>이다. 조건을 통과한 PV가 여러 개면, Kubernetes가 그중 하나를 골라 준다.</p>
+<div class="code"><pre><code>1. 거르기 (조건에 안 맞는 PV 제외)
+   - accessModes 포함하나?
+   - 용량 ≥ 요청량?
+   - storageClassName 같나?
+   - selector 라벨 맞나? (있다면)
+   - 이미 다른 PVC에 Bound 안 됐나?
+
+2. 고르기 (남은 후보 중)
+   - 요청을 만족하는 것 중 용량이 가장 작은 PV를 선택 (낭비 최소화)
+
+3. 1:1로 묶기
+   - 선택된 PV는 이 PVC 전용이 됨 (다른 PVC는 못 씀)</code></pre></div>
+<p>예시: PVC가 <code>RWX, 50Mi</code>를 요청했을 때</p>
+<div class="table-wrap"><table>
+<thead><tr><th>PV</th><th>모드</th><th>용량</th><th>결과</th></tr></thead>
+<tbody>
+<tr><td>pv-a</td><td>RWO</td><td>100Mi</td><td>❌ 모드 불일치로 탈락</td></tr>
+<tr><td>pv-b</td><td>RWX</td><td>30Mi</td><td>❌ 용량 부족으로 탈락</td></tr>
+<tr><td>pv-c</td><td>RWX</td><td>1Gi</td><td>후보</td></tr>
+<tr><td><strong>pv-d</strong></td><td><strong>RWX</strong></td><td><strong>100Mi</strong></td><td>✅ <strong>선택</strong> (후보 중 가장 작음)</td></tr>
+</tbody>
+</table></div>
+<p>용량까지 똑같은 후보가 여러 개면 <strong>어느 것이 선택될지 보장되지 않는다.</strong></p>
+<h4 id="특정-pv와-확실히-묶고-싶을-때">특정 PV와 확실히 묶고 싶을 때</h4>
+<p><strong>1. PVC에 <code>volumeName</code>으로 지정 (가장 확실)</strong></p>
+<div class="code" data-lang="yaml"><pre><code><span class="k">kind</span>: PersistentVolumeClaim
+<span class="k">metadata</span>:
+  <span class="k">name</span>: claim-log-1
+<span class="k">spec</span>:
+  <span class="k">volumeName</span>: pv-log            <span class="c"># ← 이 PV로만 바인딩</span>
+  <span class="k">accessModes</span>: [ReadWriteMany]
+  <span class="k">resources</span>:
+    <span class="k">requests</span>: {storage: 50Mi}
+  <span class="k">storageClassName</span>: ""</code></pre></div>
+<p>이 경우에도 accessMode와 용량 조건은 맞아야 한다. 안 맞으면 계속 Pending.</p>
+<p><strong>2. PV에 라벨, PVC에 selector</strong></p>
+<div class="code" data-lang="yaml"><pre><code><span class="c"># PV</span>
+<span class="k">metadata</span>:
+  <span class="k">labels</span>:
+    <span class="k">app</span>: log
+---
+<span class="c"># PVC</span>
+<span class="k">spec</span>:
+  <span class="k">selector</span>:
+    <span class="k">matchLabels</span>:
+      <span class="k">app</span>: log                  <span class="c"># 이 라벨이 붙은 PV 중에서만 고름</span></code></pre></div>
+<p><strong>3. PV 쪽에서 예약 (<code>claimRef</code>)</strong></p>
+<div class="code" data-lang="yaml"><pre><code><span class="c"># PV</span>
+<span class="k">spec</span>:
+  <span class="k">claimRef</span>:
+    <span class="k">namespace</span>: default
+    <span class="k">name</span>: claim-log-1           <span class="c"># 이 PVC만 이 PV를 가져갈 수 있음</span></code></pre></div>
+</section>
+
+<section class="concept" id="storageclass">
+<h3>StorageClass</h3>
+<p><strong>PV를 자동으로 만들어 주는 "주문 양식"</strong>이다. 동적 프로비저닝을 담당하는 게 StorageClass다.</p>
+<div class="code"><pre><code>[수동 / 정적]  관리자가 PV를 미리 만들어 둠 → PVC가 맞는 PV를 찾아 바인딩
+[자동 / 동적]  PVC가 storageClassName을 적음 → StorageClass가 그 자리에서 PV(와 실제 디스크)를 만듦</code></pre></div>
+<p>주차장 비유로 이어 가면, 정적 방식은 미리 그어 둔 칸 중에서 고르는 것이고, StorageClass는 <strong>"신청하면 그 크기에 맞게 칸을 새로 그어 주는 담당자"</strong>다.</p>
+<div class="code" data-lang="yaml"><pre><code><span class="c"># PVC가 StorageClass 이름만 적으면</span>
+<span class="k">kind</span>: PersistentVolumeClaim
+<span class="k">spec</span>:
+  <span class="k">storageClassName</span>: local-path
+  <span class="k">accessModes</span>: [ReadWriteOnce]
+  <span class="k">resources</span>:
+    <span class="k">requests</span>: {storage: 1Gi}
+<span class="c"># → local-path StorageClass가 1Gi짜리 PV를 자동 생성해서 바인딩</span></code></pre></div>
+<p><code>k describe storageclass</code> 항목 해석:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>항목</th><th>의미</th></tr></thead>
+<tbody>
+<tr><td><code>Provisioner</code></td><td><strong>누가 실제로 디스크를 만드나</strong> (프로그램/플러그인 이름)</td></tr>
+<tr><td><code>Parameters</code></td><td>만들 때 넘길 옵션 (디스크 종류, 복제 수 등)</td></tr>
+<tr><td><code>ReclaimPolicy</code></td><td>자동 생성된 PV의 reclaim 정책 (기본 <strong>Delete</strong>)</td></tr>
+<tr><td><code>VolumeBindingMode</code></td><td>언제 PV를 만드나 (아래)</td></tr>
+<tr><td><code>IsDefaultClass</code></td><td>PVC에 storageClassName을 안 적으면 이 클래스를 씀</td></tr>
+<tr><td><code>AllowVolumeExpansion</code></td><td>나중에 PVC 용량을 늘릴 수 있나</td></tr>
+</tbody>
+</table></div>
+<p class="tip">💡 <code>VolumeBindingMode</code>:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>값</th><th>동작</th></tr></thead>
+<tbody>
+<tr><td><code>Immediate</code></td><td>PVC를 만들자마자 PV를 만들고 바인딩</td></tr>
+<tr><td><code>WaitForFirstConsumer</code></td><td>그 PVC를 쓰는 <strong>Pod가 스케줄될 때까지 바인딩을 미룬다</strong> → Pod 없이 PVC만 있으면 Pending이 정상</td></tr>
+</tbody>
+</table></div>
+</section>
+</section>
+
+<section class="part labs" id="labs">
+<h2>🧪 랩 오답</h2>
+<article class="lab" id="pvpvc-pvc가-사용-가능한-pv에-바인딩되지-않는-이유는--이름-불일치를-골라서-">
+<h3><span class="tag">PV/PVC</span> PVC가 사용 가능한 PV에 바인딩되지 않는 이유는? — "이름 불일치"를 골라서 ❌</h3>
+<ul>
+<li><p><strong>보기</strong>: Access Modes Mismatch / PV and PVC name mismatch / Reclaim Policy not set correctly / Capacity Mismatch</p></li>
+<li class="mine"><p><strong>내 답</strong>: PV and PVC name mismatch ❌</p></li>
+<li class="answer"><p><strong>정답</strong>: <strong>Access Modes Mismatch</strong> ✅</p></li>
+<li><p><strong>근거</strong>: PV의 Access Modes는 <strong>RWX</strong>(ReadWriteMany)인데, 이 랩의 PVC <code>claim-log-1</code>은 <strong>ReadWriteOnce</strong>로 만들어져 있다. 요청한 모드를 PV가 제공하지 않으니 바인딩이 안 된다.</p></li>
+<li><p><strong>헷갈린 포인트</strong>: PVC의 describe에서 <code>Access Modes:</code>가 <strong>비어 있는 게</strong> 헷갈렸다. 그 칸은 <strong>바인딩된 뒤 실제로 받은 모드</strong>를 보여 줘서, Pending 상태에서는 비어 있다. PVC가 <strong>요청한</strong> 모드는 spec에서 봐야 한다.</p>
+<div class="code" data-lang="bash"><pre><code>k get pvc claim-log-1 -o yaml | grep -A1 accessModes
+<span class="c">#   accessModes:</span>
+<span class="c">#   - ReadWriteOnce      ← 요청한 모드 (PV는 RWX만 제공)</span></code></pre></div></li>
+<li><p><strong>나머지 보기가 오답인 이유</strong>:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>보기</th><th>판단</th><th>이유</th></tr></thead>
+<tbody>
+<tr><td>Access Modes Mismatch</td><td>✅</td><td>PVC는 RWO, PV는 RWX</td></tr>
+<tr><td>PV and PVC name mismatch</td><td>❌</td><td><strong>이름은 바인딩과 관계없다.</strong> 조건(모드, 용량, StorageClass)만 맞으면 이름이 달라도 붙는다</td></tr>
+<tr><td>Reclaim Policy not set correctly</td><td>❌</td><td>Reclaim Policy는 <strong>PVC를 지운 뒤</strong>의 처리 방식일 뿐, 바인딩 조건이 아니다</td></tr>
+</tbody>
+</table></div></li>
+<li><p class="tip">💡 <strong>다음엔</strong>: PVC의 accessModes는 만든 뒤 수정할 수 없다. 지우고 RWX로 다시 만든다 (<code>k get pvc claim-log-1 -o yaml &gt; pvc.yaml</code> → 수정 → <code>k replace --force -f pvc.yaml</code>).</p></li>
+<li><p class="tip">💡 이름과 상관없이 바인딩된다는 게 핵심이고, 반대로 특정 PV에 꼭 묶고 싶으면 위 <a href="#특정-pv와-확실히-묶고-싶을-때">특정 PV와 확실히 묶고 싶을 때</a> 방법을 쓴다.</p></li>
+</ul>
+</article>
+
+<article class="lab" id="pvpvc-pvc를-지워-보고-무슨-일이-일어나는지-보라--정답은-맞혔지만-문제와-답이-이해가-안-됨">
+<h3><span class="tag">PV/PVC</span> PVC를 지워 보고 무슨 일이 일어나는지 보라 — 정답은 맞혔지만 문제와 답이 이해가 안 됨</h3>
+<ul>
+<li><p><strong>문제가 묻는 것</strong>: "PVC를 지워 보고 무슨 일이 일어나는지 보세요. 명령이 멈추면 Ctrl+C로 빠져나오세요." <code>k delete pvc claim-log-1</code>을 실행했을 때 <strong>PVC가 실제로 지워지는지, 아니면 다른 일이 생기는지</strong> 관찰하라는 문제.</p></li>
+<li class="answer"><p><strong>정답</strong>: PVC가 <strong>Terminating에서 멈춘다.</strong> webapp Pod가 아직 쓰고 있기 때문. 화면(describe)에 증거가 다 있다.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>describe 항목</th><th>값</th><th>의미</th></tr></thead>
+<tbody>
+<tr><td><code>Status</code></td><td>Terminating (lasts 84s)</td><td>삭제 요청은 받았지만 84초째 못 지우는 중</td></tr>
+<tr><td><code>Used By</code></td><td>webapp</td><td>이 PVC를 webapp Pod가 사용 중</td></tr>
+<tr><td><code>Finalizers</code></td><td><code>kubernetes.io/pvc-protection</code></td><td>"사용 중이면 지우지 마" 보호 장치</td></tr>
+<tr><td><code>Conditions</code></td><td>Unused False, "A pod is currently referencing this PVC"</td><td>사용 중이라 지울 수 없음</td></tr>
+</tbody>
+</table></div></li>
+<li><p class="tip">💡 <strong>이후</strong>: 그 PVC를 쓰는 Pod(webapp)를 지우면 그제서야 PVC 삭제가 끝난다. 그다음 PV는 reclaim policy(Retain)에 따라 <code>Released</code>가 된다.</p></li>
+</ul>
+</article>
+</section>
+
+<nav class="pager">
+<a class="prev" href="09-networkpolicy.html"><span>← 이전</span>09. NetworkPolicy</a>
+<a class="next" href="11-kubeconfig-rbac.html"><span>다음 →</span>11. kubeconfig · RBAC · 사용자</a>
+</nav>
+</main>
+</div>
+</body>
+</html>

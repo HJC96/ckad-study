@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>09. NetworkPolicy · CKAD 오답노트</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/app.js" defer></script>
+</head>
+<body class="note-page">
+<header class="topbar">
+<a class="brand" href="../index.html">CKAD 오답노트</a>
+<span class="crumb">09. NetworkPolicy</span>
+<button type="button" class="quiz-toggle" aria-pressed="false" title="오답의 정답과 이유를 흐리게 가린다">정답 가리기</button>
+</header>
+<div class="layout">
+<nav class="toc" aria-label="이 페이지 목차">
+<details open>
+<summary>이 페이지</summary>
+<ol>
+<li><a href="#concepts">개념</a>
+<ol>
+<li><a href="#policytypes-ingress--egress">policyTypes: Ingress / Egress</a></li>
+<li><a href="#정책은-화이트리스트">정책은 화이트리스트</a></li>
+<li><a href="#ping의-함정">ping의 함정</a></li>
+<li><a href="#-덧붙임-fromto-안의-and-vs-or-단골-함정">💡 덧붙임: from/to 안의 AND vs OR (단골 함정)</a></li>
+</ol>
+</li>
+<li><a href="#labs">🧪 랩 오답</a>
+<ol>
+<li><a href="#networkpolicy-payroll-pod에-걸린-정책-해석--external-보기-두-개를-골라서-"><span class="tag">NetworkPolicy</span> payroll Pod에 걸린 정책 해석 — External 보기 두 개를 골라서 ❌</a></li>
+<li><a href="#networkpolicy-internal-pod의-egress-정책--내가-쓴-yaml에서-틀린-곳-3군데"><span class="tag">NetworkPolicy</span> internal Pod의 Egress 정책 — 내가 쓴 YAML에서 틀린 곳 3군데</a></li>
+</ol>
+</li>
+</ol>
+</details>
+</nav>
+<main class="content">
+<header class="page-head">
+<p class="eyebrow">NOTE 09</p>
+<h1>NetworkPolicy</h1>
+<p class="tldr"><span class="label">한 줄 요약</span><code>spec.podSelector</code>는 정책을 <strong>적용할 Pod</strong>, <code>from</code>/<code>to</code>는 <strong>상대방</strong>. <code>ports</code>가 있으면 그 포트만 열린다(ping도 막힘). Egress는 <code>to:</code>를 쓰고, DNS(53)도 열어 줘야 한다.</p>
+</header>
+
+<section class="part concepts" id="concepts">
+<h2>개념</h2>
+<section class="concept" id="policytypes-ingress--egress">
+<h3><code>policyTypes</code>: Ingress / Egress</h3>
+<p><code>policyTypes: [Ingress]</code>는 NetworkPolicy가 <strong>이 Pod로 "들어오는" 트래픽을 통제한다</strong>는 뜻이다.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>policyTypes</th><th>통제하는 방향</th><th>질문</th></tr></thead>
+<tbody>
+<tr><td><code>Ingress</code></td><td><strong>들어오는</strong> 트래픽</td><td>"누가 나한테 접속할 수 있나?"</td></tr>
+<tr><td><code>Egress</code></td><td><strong>나가는</strong> 트래픽</td><td>"나는 어디로 접속할 수 있나?"</td></tr>
+</tbody>
+</table></div>
+<p class="warn">⚠️ <strong>Ingress 리소스와는 전혀 다른 것이다.</strong> 이름이 같아서 많이 헷갈린다.</p>
+<div class="table-wrap"><table>
+<thead><tr><th></th><th>무엇</th></tr></thead>
+<tbody>
+<tr><td><code>kind: Ingress</code></td><td>외부 HTTP 요청을 도메인/경로별로 Service에 연결하는 <strong>리소스</strong> (nginx 같은 L7 라우터) → <a href="08-service-ingress.html">08. Service · Ingress</a></td></tr>
+<tr><td>NetworkPolicy의 <code>Ingress</code></td><td>그냥 <strong>"들어오는 방향"</strong>이라는 뜻의 단어</td></tr>
+</tbody>
+</table></div>
+</section>
+
+<section class="concept" id="정책은-화이트리스트">
+<h3>정책은 화이트리스트</h3>
+<ul>
+<li>정책에 적힌 것만 허용되고, 나머지는 전부 차단된다.</li>
+<li><code>ports:</code>가 <strong>있으면 그 포트만</strong>, <strong>없으면 전부</strong> 허용.</li>
+</ul>
+</section>
+
+<section class="concept" id="ping의-함정">
+<h3>ping의 함정</h3>
+<p><strong>ping은 ICMP라는 별도 프로토콜이라 포트 개념이 없다.</strong> 정책이 TCP 8080만 열었다면, 허용된 Pod라도 ping은 막힌다.</p>
+<div class="code"><pre><code>internal ──TCP 8080──▶ payroll   ✅
+internal ──ping(ICMP)─▶ payroll   ❌  (포트 조건에 안 맞음)
+external ──무엇이든───▶ payroll   ❌  (From 조건에 안 맞음)</code></pre></div>
+</section>
+
+<section class="concept" id="-덧붙임-fromto-안의-and-vs-or-단골-함정">
+<h3>💡 덧붙임: <code>from</code>/<code>to</code> 안의 AND vs OR (단골 함정)</h3>
+<div class="code" data-lang="yaml"><pre><code><span class="c"># 한 항목(- 하나) 안에 두 selector → AND</span>
+<span class="c"># "team=a 네임스페이스에 있는 app=web Pod"</span>
+<span class="k">ingress</span>:
+- <span class="k">from</span>:
+  - <span class="k">namespaceSelector</span>:
+      <span class="k">matchLabels</span>: {team: a}
+    <span class="k">podSelector</span>:
+      <span class="k">matchLabels</span>: {app: web}</code></pre></div>
+<div class="code" data-lang="yaml"><pre><code><span class="c"># 별도 항목(- 두 개) → OR</span>
+<span class="c"># "team=a 네임스페이스의 모든 Pod" 또는 "(같은 네임스페이스의) app=web Pod"</span>
+<span class="k">ingress</span>:
+- <span class="k">from</span>:
+  - <span class="k">namespaceSelector</span>:
+      <span class="k">matchLabels</span>: {team: a}
+  - <span class="k">podSelector</span>:
+      <span class="k">matchLabels</span>: {app: web}</code></pre></div>
+</section>
+</section>
+
+<section class="part labs" id="labs">
+<h2>🧪 랩 오답</h2>
+<article class="lab" id="networkpolicy-payroll-pod에-걸린-정책-해석--external-보기-두-개를-골라서-">
+<h3><span class="tag">NetworkPolicy</span> payroll Pod에 걸린 정책 해석 — External 보기 두 개를 골라서 ❌</h3>
+<ul>
+<li class="answer"><p><strong>정답</strong>: "Internal POD can access port 8080 on Payroll POD"</p></li>
+<li class="mine"><p><strong>내 답</strong>: External로 시작하는 보기 두 개 ❌</p></li>
+<li><p><strong>describe 해석</strong>:</p>
+<div class="code"><pre><code>PodSelector: name=payroll         <span class="n">← 대상: payroll Pod</span>
+Allowing ingress traffic:         <span class="n">← 들어오는 트래픽 중 이것만 허용</span>
+  To Port: 8080/TCP               <span class="n">←   TCP 8080 포트로</span>
+  From:
+    PodSelector: name=internal    <span class="n">←   internal Pod에서 오는 것만</span>
+Policy Types: Ingress</code></pre></div>
+<p>→ <strong>"internal Pod → payroll Pod의 TCP 8080"만 허용, 나머지 들어오는 트래픽은 전부 차단.</strong></p></li>
+</ul>
+<div class="table-wrap"><table>
+<thead><tr><th>보기</th><th>결과</th><th>이유</th></tr></thead>
+<tbody>
+<tr><td>External POD can access port 8080</td><td>❌</td><td>external은 <code>From</code>에 없음</td></tr>
+<tr><td>External POD can ping</td><td>❌</td><td>external은 <code>From</code>에 없음</td></tr>
+<tr><td><strong>Internal POD can access port 8080</strong></td><td>✅</td><td><code>From</code> + <code>To Port</code> 모두 일치</td></tr>
+<tr><td>Internal POD can ping</td><td>❌</td><td><strong>ping은 TCP 8080이 아님</strong></td></tr>
+</tbody>
+</table></div>
+<ul>
+<li class="next"><strong>다음엔</strong>: <code>ports</code>가 있는지부터 본다. 있으면 그 포트/프로토콜 말고는 전부(ping 포함) 막힌다. <code>ports:</code>를 아예 안 썼다면 internal Pod는 모든 포트와 ping까지 허용됐을 것.</li>
+</ul>
+</article>
+
+<article class="lab" id="networkpolicy-internal-pod의-egress-정책--내가-쓴-yaml에서-틀린-곳-3군데">
+<h3><span class="tag">NetworkPolicy</span> internal Pod의 Egress 정책 — 내가 쓴 YAML에서 틀린 곳 3군데</h3>
+<ul>
+<li class="situation"><strong>문제</strong>: internal Pod가 payroll(8080)과 mysql(3306)으로만 나갈 수 있게 하는 정책.</li>
+<li><strong>틀린 곳</strong>:</li>
+</ul>
+<div class="table-wrap"><table>
+<thead><tr><th>#</th><th>위치</th><th>문제</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><code>egress:</code> 아래 <code>- from:</code></td><td>Egress에는 <strong><code>to:</code></strong>를 쓴다. <code>from:</code>은 Ingress용</td></tr>
+<tr><td>2</td><td>아래쪽 <code>spec.podSelector</code></td><td><strong>정책을 적용할 Pod</strong>(나가는 쪽)를 고르는 곳. <code>internal</code> 하나만 들어가야 한다</td></tr>
+<tr><td>3</td><td><code>name:</code> 아래 <code>- external</code> 리스트</td><td><code>matchLabels</code>의 값은 <strong>문자열 하나</strong>만 된다. 리스트는 에러</td></tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>고친 버전</strong>:</li>
+</ul>
+<div class="code" data-lang="yaml"><pre><code><span class="k">apiVersion</span>: networking.k8s.io/v1
+<span class="k">kind</span>: NetworkPolicy
+<span class="k">metadata</span>:
+  <span class="k">name</span>: internal-policy
+  <span class="k">namespace</span>: default
+<span class="k">spec</span>:
+  <span class="k">podSelector</span>:
+    <span class="k">matchLabels</span>:
+      <span class="k">name</span>: internal          <span class="c"># ← 정책 대상: internal Pod</span>
+  <span class="k">policyTypes</span>:
+  - Egress
+  <span class="k">egress</span>:
+  - <span class="k">to</span>:                       <span class="c"># ← from이 아니라 to</span>
+    - <span class="k">podSelector</span>:
+        <span class="k">matchLabels</span>:
+          <span class="k">name</span>: payroll
+    <span class="k">ports</span>:
+    - <span class="k">port</span>: 8080
+      <span class="k">protocol</span>: TCP
+  - <span class="k">to</span>:
+    - <span class="k">podSelector</span>:
+        <span class="k">matchLabels</span>:
+          <span class="k">name</span>: mysql
+    <span class="k">ports</span>:
+    - <span class="k">port</span>: 3306
+      <span class="k">protocol</span>: TCP
+  - <span class="k">ports</span>:                    <span class="c"># DNS는 목적지 제한 없이 허용</span>
+    - <span class="k">port</span>: 53
+      <span class="k">protocol</span>: UDP
+    - <span class="k">port</span>: 53
+      <span class="k">protocol</span>: TCP</code></pre></div>
+<ul>
+<li class="tip">💡 DNS(53)를 여는 이유: Egress를 막으면 DNS 조회도 막혀서 <code>mysql</code> 같은 Service <strong>이름</strong>으로 접속할 수 없게 된다.</li>
+<li class="tip">💡 값 여러 개 중 하나를 고르고 싶으면 <code>matchLabels</code> 대신 <code>matchExpressions</code>의 <code>In</code>을 쓴다:</li>
+</ul>
+<div class="code" data-lang="yaml"><pre><code><span class="k">podSelector</span>:
+  <span class="k">matchExpressions</span>:
+  - <span class="k">key</span>: name
+    <span class="k">operator</span>: In
+    <span class="k">values</span>: [payroll, mysql]</code></pre></div>
+</article>
+</section>
+
+<nav class="pager">
+<a class="prev" href="08-service-ingress.html"><span>← 이전</span>08. Service · Ingress</a>
+<a class="next" href="10-storage.html"><span>다음 →</span>10. 스토리지: PV · PVC · StorageClass</a>
+</nav>
+</main>
+</div>
+</body>
+</html>

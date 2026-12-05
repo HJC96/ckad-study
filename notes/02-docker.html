@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>02. Docker · CKAD 오답노트</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/app.js" defer></script>
+</head>
+<body class="note-page">
+<header class="topbar">
+<a class="brand" href="../index.html">CKAD 오답노트</a>
+<span class="crumb">02. Docker</span>
+
+</header>
+<div class="layout">
+<nav class="toc" aria-label="이 페이지 목차">
+<details open>
+<summary>이 페이지</summary>
+<ol>
+<li><a href="#concepts">개념</a>
+<ol>
+<li><a href="#dockerfile은-빌드할-때와-컨테이너를-띄울-때로-나뉜다">Dockerfile은 "빌드할 때"와 "컨테이너를 띄울 때"로 나뉜다</a></li>
+<li><a href="#docker-build--t-이미지에-이름-붙이기">docker build -t: 이미지에 이름 붙이기</a></li>
+<li><a href="#포트-매핑--p-호스트포트컨테이너포트">포트 매핑 -p 호스트포트:컨테이너포트</a></li>
+<li><a href="#이미지컨테이너의-os-확인">이미지(컨테이너)의 OS 확인</a></li>
+</ol>
+</li>
+<li><a href="#labs">🧪 랩 오답</a>
+</li>
+</ol>
+</details>
+</nav>
+<main class="content">
+<header class="page-head">
+<p class="eyebrow">NOTE 02</p>
+<h1>Docker</h1>
+<p class="tldr"><span class="label">한 줄 요약</span>FROM으로 시작해서 WORKDIR로 자리 잡고, COPY로 넣고, RUN으로 빌드하고, CMD로 실행한다. <code>RUN</code>은 빌드할 때 한 번, <code>CMD</code>/<code>ENTRYPOINT</code>는 컨테이너가 뜰 때마다.</p>
+</header>
+
+<section class="part concepts" id="concepts">
+<h2>개념</h2>
+<section class="concept" id="dockerfile은-빌드할-때와-컨테이너를-띄울-때로-나뉜다">
+<h3>Dockerfile은 "빌드할 때"와 "컨테이너를 띄울 때"로 나뉜다</h3>
+<p>위에서 아래로 순서대로 실행된다.</p>
+<div class="code" data-lang="dockerfile"><pre><code>FROM eclipse-temurin:17-jre        <span class="c"># 1</span>
+WORKDIR /app                       <span class="c"># 2</span>
+COPY build/libs/app.jar .          <span class="c"># 3</span>
+RUN echo "빌드 중 실행되는 명령"     <span class="c"># 4</span>
+CMD ["java", "-jar", "app.jar"]    <span class="c"># 5</span></code></pre></div>
+<div class="table-wrap"><table>
+<thead><tr><th>언제</th><th>명령</th><th>하는 일</th></tr></thead>
+<tbody>
+<tr><td>빌드할 때 (<code>docker build</code>)</td><td><code>FROM</code></td><td>베이스 이미지를 정한다. 모든 것의 출발점</td></tr>
+<tr><td></td><td><code>WORKDIR</code></td><td>이후 명령들의 기준 디렉터리를 정한다. 없으면 만든다</td></tr>
+<tr><td></td><td><code>COPY</code></td><td>내 컴퓨터(빌드 컨텍스트)의 파일을 이미지 안으로 넣는다. 대상 경로가 상대 경로면 WORKDIR 기준 → 위 예시에선 <code>/app/app.jar</code></td></tr>
+<tr><td></td><td><code>RUN</code></td><td>빌드 중에 명령을 실행하고, 그 결과를 이미지 레이어로 저장한다. 패키지 설치 같은 게 여기 들어간다</td></tr>
+<tr><td>컨테이너 실행할 때 (<code>docker run</code>)</td><td><code>CMD</code> / <code>ENTRYPOINT</code></td><td>컨테이너가 <strong>시작될 때마다</strong> 실행되는 명령. 빌드 중에는 실행되지 않는다</td></tr>
+</tbody>
+</table></div>
+<ul>
+<li>WORKDIR는 COPY나 RUN보다 먼저 써야 그 경로가 적용된다.</li>
+<li>자주 안 바뀌는 단계를 위쪽에 두면 빌드 캐시를 더 잘 쓴다.</li>
+</ul>
+<p>예를 들어 flask 앱의 Dockerfile이라면:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>명령</th><th>언제 실행되나</th><th>하는 일</th></tr></thead>
+<tbody>
+<tr><td><code>RUN pip install flask</code></td><td>이미지를 빌드할 때(<code>docker build</code>) 한 번</td><td>이미지 안에 flask를 미리 설치해 둠</td></tr>
+<tr><td><code>ENTRYPOINT ["python", "app.py"]</code></td><td>컨테이너가 시작될 때마다(<code>docker run</code>)</td><td>앱 실행</td></tr>
+</tbody>
+</table></div>
+<ul>
+<li class="tip">💡 Pod YAML의 <code>command</code>/<code>args</code>가 이 <code>ENTRYPOINT</code>/<code>CMD</code>를 덮어쓴다 → <a href="03-command-shell.html">03. command · args · 셸</a></li>
+</ul>
+</section>
+
+<section class="concept" id="docker-build--t-이미지에-이름-붙이기">
+<h3><code>docker build -t</code>: 이미지에 이름 붙이기</h3>
+<p><code>-t</code>는 <code>--tag</code>의 줄임말로, 만들 이미지에 <strong>이름(과 태그)을 붙이는 옵션</strong>이다.</p>
+<div class="code" data-lang="bash"><pre><code>docker build -t webapp-color .
+docker build --tag webapp-color .    <span class="c"># 같은 뜻</span></code></pre></div>
+<p><code>-t</code>를 안 붙이면 이미지는 만들어지지만 <strong>이름 없는 이미지</strong>가 된다. ID로만 구분해야 해서 쓰기 불편하다.</p>
+<div class="code" data-lang="bash"><pre><code>docker build .
+docker images
+<span class="c"># REPOSITORY   TAG      IMAGE ID</span>
+<span class="c"># &lt;none&gt;       &lt;none&gt;   a1b2c3d4e5f6    ← 이름도 태그도 없음</span></code></pre></div>
+<p><code>-t</code> 값의 형식:</p>
+<div class="code"><pre><code>-t  이름:태그
+    ────  ──
+    필수   생략하면 latest</code></pre></div>
+<ul>
+<li class="tip">💡 마지막 <code>.</code>은 빌드 컨텍스트(Dockerfile과 COPY할 파일들이 있는 디렉터리)다.</li>
+</ul>
+</section>
+
+<section class="concept" id="포트-매핑--p-호스트포트컨테이너포트">
+<h3>포트 매핑 <code>-p 호스트포트:컨테이너포트</code></h3>
+<p>호스트는 Docker가 돌아가는 컴퓨터이고, 컨테이너는 그 컴퓨터 안에 격리된 작은 공간이다. 둘은 <strong>네트워크가 분리돼 있어서 각자 포트 번호를 따로 가진다.</strong></p>
+<div class="code"><pre><code>호스트 (docker-host 서버)          <span class="n">← 밖에서 접속할 수 있는 컴퓨터</span>
+│  포트 8282 ──┐  -p 8282:8080 으로 뚫은 통로
+│              ▼
+└── 컨테이너 (격리된 공간)
+       포트 8080  <span class="n">← 앱(app.py)이 듣고 있는 포트</span></code></pre></div>
+<div class="code" data-lang="bash"><pre><code>docker run -p 8282:8080 webapp-color</code></pre></div>
+<ul>
+<li><strong>앞이 호스트, 뒤가 컨테이너.</strong> 밖에서는 <code>호스트:8282</code>로 접속하고, 안에서는 앱이 8080을 듣고 있다.</li>
+</ul>
+</section>
+
+<section class="concept" id="이미지컨테이너의-os-확인">
+<h3>이미지(컨테이너)의 OS 확인</h3>
+<div class="code" data-lang="bash"><pre><code>cat /etc/os-release                           <span class="c"># 컨테이너 안에서</span>
+docker run python:3.6 cat /etc/os-release     <span class="c"># 💡 이미지를 바로 띄워서 확인</span>
+k exec &lt;pod&gt; -- cat /etc/os-release           <span class="c"># 💡 Pod 안에서</span></code></pre></div>
+<p><code>NAME</code>, <code>VERSION</code> 줄을 보면 베이스 OS(Debian, Alpine 등)를 알 수 있다.</p>
+</section>
+</section>
+
+<section class="part labs" id="labs">
+<h2>🧪 랩 오답</h2>
+<p>아직 없음. 새 오답은 <a href="../index.html#오답-추가하는-법">템플릿</a>대로 여기에 추가.</p>
+</section>
+
+<nav class="pager">
+<a class="prev" href="01-kubectl.html"><span>← 이전</span>01. kubectl 기본기</a>
+<a class="next" href="03-command-shell.html"><span>다음 →</span>03. command · args · 셸</a>
+</nav>
+</main>
+</div>
+</body>
+</html>

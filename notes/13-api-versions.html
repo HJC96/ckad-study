@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>13. API 버전 · alpha API 켜기 · CKAD 오답노트</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/app.js" defer></script>
+</head>
+<body class="note-page">
+<header class="topbar">
+<a class="brand" href="../index.html">CKAD 오답노트</a>
+<span class="crumb">13. API 버전 · alpha API 켜기</span>
+<button type="button" class="quiz-toggle" aria-pressed="false" title="오답의 정답과 이유를 흐리게 가린다">정답 가리기</button>
+</header>
+<div class="layout">
+<nav class="toc" aria-label="이 페이지 목차">
+<details open>
+<summary>이 페이지</summary>
+<ol>
+<li><a href="#concepts">개념</a>
+<ol>
+<li><a href="#kubernetes-버전-번호-majorminorpatch">Kubernetes 버전 번호: Major.Minor.Patch <span class="dot" title="12/05 추가"></span></a></li>
+<li><a href="#api-그룹과-preferred-version">API 그룹과 preferred version <span class="dot" title="12/05 추가"></span></a></li>
+<li><a href="#alpha-api-켜기---runtime-config">alpha API 켜기: --runtime-config <span class="dot" title="12/05 추가"></span></a></li>
+</ol>
+</li>
+<li><a href="#labs">🧪 랩 오답</a>
+<ol>
+<li><a href="#api-버전-1222의-patch-버전은"><span class="tag">API 버전</span> 1.22.2의 patch 버전은? <span class="dot" title="12/05 추가"></span></a></li>
+<li><a href="#api-버전-authorizationk8sio-그룹의-preferred-version은"><span class="tag">API 버전</span> authorization.k8s.io 그룹의 preferred version은? <span class="dot" title="12/05 추가"></span></a></li>
+<li><a href="#api-버전-controlplane에서-rbacauthorizationk8siov1alpha1-켜기"><span class="tag">API 버전</span> controlplane에서 rbac.authorization.k8s.io/v1alpha1 켜기 <span class="dot" title="12/05 추가"></span></a></li>
+</ol>
+</li>
+</ol>
+</details>
+</nav>
+<main class="content">
+<header class="page-head">
+<p class="eyebrow">NOTE 13</p>
+<h1>API 버전 · alpha API 켜기</h1>
+<p class="tldr"><span class="label">한 줄 요약</span>Kubernetes 버전은 <code>Major.Minor.Patch</code>다(1.22.2의 패치는 2). API 그룹의 preferred version은 <code>kubectl proxy</code>를 띄우고 <code>curl localhost:8001/apis/&lt;그룹&gt;</code>으로 확인한다. alpha API는 기본으로 꺼져 있어서 kube-apiserver에 <code>--runtime-config</code>를 추가해 켠다.</p>
+</header>
+
+<section class="part concepts" id="concepts">
+<h2>개념</h2>
+<section class="concept" id="kubernetes-버전-번호-majorminorpatch">
+<h3>Kubernetes 버전 번호: <code>Major.Minor.Patch</code> <span class="badge">12/05 추가</span></h3>
+<div class="code"><pre><code>  1  .  22  .  2
+  ↑     ↑      ↑
+Major  Minor  Patch</code></pre></div>
+<div class="table-wrap"><table>
+<thead><tr><th>구분</th><th>값</th><th>의미</th></tr></thead>
+<tbody>
+<tr><td>Major</td><td>1</td><td>호환성이 깨질 수 있는 큰 변화</td></tr>
+<tr><td>Minor</td><td>22</td><td>새 기능 추가 (대략 1년에 3번 릴리스)</td></tr>
+<tr><td>Patch</td><td>2</td><td>버그·보안 수정 (수시로, 보통 월 단위)</td></tr>
+</tbody>
+</table></div>
+<ul>
+<li>업그레이드는 <strong>마이너 버전을 한 단계씩</strong> 한다. <code>1.22 → 1.24</code>로 건너뛰지 않고 <code>1.22 → 1.23 → 1.24</code> 순서로 올린다.</li>
+<li>공식 지원은 보통 <strong>최신 마이너 버전 3개</strong>.</li>
+<li class="warn">⚠️ 문제에서 말하는 "Kubernetes API version"은 <strong>릴리스 버전</strong>(1.22.2 같은 것)이다. YAML의 <code>apiVersion: v1</code>과는 다른 개념.</li>
+</ul>
+</section>
+
+<section class="concept" id="api-그룹과-preferred-version">
+<h3>API 그룹과 preferred version <span class="badge">12/05 추가</span></h3>
+<p>한 API 그룹이 여러 버전(<code>v1alpha1</code>, <code>v1beta1</code>, <code>v1</code> 등)을 동시에 제공할 수 있다. 그중 API 서버가 <strong>기본으로 쓰는 버전</strong>이 preferred version이다.</p>
+<div class="code" data-lang="bash"><pre><code>kubectl proxy --port=8001 &amp;                        <span class="c"># 기본 포트도 8001</span>
+<span class="c"># Starting to serve on 127.0.0.1:8001</span>
+
+curl localhost:8001/apis/authorization.k8s.io      <span class="c"># 그룹 정보 조회</span></code></pre></div>
+<div class="code"><pre><code>{
+  "kind": "APIGroup",
+  "apiVersion": "v1",
+  "name": "authorization.k8s.io",
+  "versions": [
+    { "groupVersion": "authorization.k8s.io/v1", "version": "v1" }
+  ],
+  "preferredVersion": {                          <span class="n">← 여기를 본다</span>
+    "groupVersion": "authorization.k8s.io/v1",
+    "version": "v1"
+  }
+}</code></pre></div>
+<ul>
+<li class="tip">💡 <code>curl</code>로 API 서버(6443)에 바로 요청하려면 인증서를 직접 넣어야 한다. <code>kubectl proxy</code>는 kubeconfig의 인증 정보로 대신 요청해 주는 로컬 프록시라서 <code>localhost:8001</code>로 편하게 볼 수 있다.</li>
+<li class="tip">💡 <code>k api-versions</code>는 켜져 있는 <strong>모든</strong> 그룹/버전 목록일 뿐, 어느 것이 preferred인지는 알려 주지 않는다.</li>
+</ul>
+</section>
+
+<section class="concept" id="alpha-api-켜기---runtime-config">
+<h3>alpha API 켜기: <code>--runtime-config</code> <span class="badge">12/05 추가</span></h3>
+<p>alpha 버전 API는 <strong>기본으로 꺼져 있다.</strong> 켜려면 kube-apiserver에 <code>--runtime-config=&lt;그룹&gt;/&lt;버전&gt;</code> 옵션을 추가한다.</p>
+<ul>
+<li>kube-apiserver는 <strong>static Pod</strong>다. <code>/etc/kubernetes/manifests/kube-apiserver.yaml</code>을 고쳐 저장하면 kubelet이 알아서 다시 띄운다. <code>kubectl apply</code>는 필요 없다.</li>
+<li>고치기 전에 <strong>백업은 manifests 폴더 밖에</strong> 둔다. 그 폴더 안의 파일은 kubelet이 전부 Pod 정의로 읽으려 하기 때문에, 백업 파일도 Pod 정의로 읽혀서 꼬일 수 있다.</li>
+<li>실제 순서는 아래 랩 오답 참고.</li>
+</ul>
+</section>
+</section>
+
+<section class="part labs" id="labs">
+<h2>🧪 랩 오답</h2>
+<article class="lab" id="api-버전-1222의-patch-버전은">
+<h3><span class="tag">API 버전</span> <code>1.22.2</code>의 patch 버전은? <span class="badge">12/05 추가</span></h3>
+<ul>
+<li class="situation"><strong>상황</strong>: KodeKloud API 버전 랩 7문제 중 2번. "Kubernetes API version - 1.22.2"에서 patch 버전을 고르는 문제. 보기: 2 / 1 / 22 / None.</li>
+<li class="answer"><strong>정답</strong>: <strong>2</strong> ✅</li>
+<li class="why"><strong>왜</strong>: <code>Major.Minor.Patch</code> 순서라서 1.22.2는 "1.22 버전의 2번 패치"다.</li>
+<li class="next"><strong>다음엔</strong>: 문제의 "API version"을 YAML의 <code>apiVersion</code>으로 읽지 않는다. 여기서는 Kubernetes 릴리스 버전이다.</li>
+</ul>
+</article>
+
+<article class="lab" id="api-버전-authorizationk8sio-그룹의-preferred-version은">
+<h3><span class="tag">API 버전</span> <code>authorization.k8s.io</code> 그룹의 preferred version은? <span class="badge">12/05 추가</span></h3>
+<ul>
+<li class="situation"><p><strong>상황</strong>: 4번 문제. 보기: v1beta1 / v1 / v2 / v1alpha1.</p></li>
+<li class="answer"><p><strong>정답</strong>: <strong>v1</strong> ✅</p></li>
+<li class="why"><p><strong>왜</strong>: API 서버에 직접 물어보면 <code>preferredVersion</code>이 v1로 나온다.</p>
+<div class="code" data-lang="bash"><pre><code>kubectl proxy --port=8001 &amp;
+curl localhost:8001/apis/authorization.k8s.io
+<span class="c"># "preferredVersion": { "groupVersion": "authorization.k8s.io/v1", "version": "v1" }</span></code></pre></div></li>
+<li class="next"><p><strong>다음엔</strong>: preferred version을 물으면 <code>kubectl proxy</code> → <code>curl localhost:8001/apis/&lt;그룹 이름&gt;</code>의 <code>preferredVersion</code>을 본다.</p></li>
+</ul>
+</article>
+
+<article class="lab" id="api-버전-controlplane에서-rbacauthorizationk8siov1alpha1-켜기">
+<h3><span class="tag">API 버전</span> controlplane에서 <code>rbac.authorization.k8s.io/v1alpha1</code> 켜기 <span class="badge">12/05 추가</span></h3>
+<ul>
+<li class="situation"><p><strong>상황</strong>: "controlplane 노드에서 <code>rbac.authorization.k8s.io</code> API 그룹의 <code>v1alpha1</code> 버전을 활성화하라."</p></li>
+<li class="answer"><p><strong>정답</strong>: kube-apiserver manifest에 <code>--runtime-config</code>를 추가한다.</p>
+<ol>
+<li><p><strong>백업</strong>: manifests 폴더 <strong>밖</strong>에 둔다.</p>
+<div class="code" data-lang="bash"><pre><code>cp /etc/kubernetes/manifests/kube-apiserver.yaml /root/kube-apiserver.yaml.bak</code></pre></div></li>
+<li><p><strong>수정</strong>: <code>vi /etc/kubernetes/manifests/kube-apiserver.yaml</code></p>
+<div class="code" data-lang="yaml"><pre><code><span class="k">spec</span>:
+  <span class="k">containers</span>:
+  - <span class="k">command</span>:
+    - kube-apiserver
+    - --runtime-config=rbac.authorization.k8s.io/v1alpha1   <span class="c"># 추가</span>
+    - --advertise-address=...                               <span class="c"># 기존 옵션은 그대로</span></code></pre></div></li>
+<li><p><strong>재시작 대기</strong>: 저장하면 kubelet이 API 서버를 자동으로 재시작한다. 재시작하는 1~2분 동안은 <code>connection refused</code>가 나올 수 있다.</p></li>
+<li><p><strong>확인</strong>:</p>
+<div class="code" data-lang="bash"><pre><code>kubectl get pods -n kube-system | grep kube-apiserver
+kubectl api-versions | grep rbac</code></pre></div></li>
+</ol></li>
+<li class="why"><p><strong>왜</strong>: alpha API는 기본으로 꺼져 있고, kube-apiserver의 실행 옵션으로만 켤 수 있다. kube-apiserver는 static Pod라서 manifest 파일을 고치는 게 곧 옵션을 바꾸는 방법이다.</p></li>
+<li><p class="warn">⚠️ 이미 <code>--runtime-config</code> 줄이 있으면 새 줄을 만들지 말고 <strong>쉼표로 이어 붙인다.</strong></p></li>
+<li><p><strong>API 서버가 안 올라오면</strong>: kubectl이 안 되므로 <code>crictl</code>로 본다.</p>
+<div class="code" data-lang="bash"><pre><code>crictl ps -a | grep kube-apiserver
+crictl logs &lt;컨테이너 ID&gt;</code></pre></div>
+<p>그래도 안 되면 백업으로 되돌린다: <code>cp /root/kube-apiserver.yaml.bak /etc/kubernetes/manifests/kube-apiserver.yaml</code></p></li>
+</ul>
+</article>
+</section>
+
+<nav class="pager">
+<a class="prev" href="12-admission-controller.html"><span>← 이전</span>12. Admission Controller · Webhook</a>
+<a class="next" href="../index.html"><span>다음 →</span>목차로</a>
+</nav>
+</main>
+</div>
+</body>
+</html>

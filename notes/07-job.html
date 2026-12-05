@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>07. Job · CKAD 오답노트</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/app.js" defer></script>
+</head>
+<body class="note-page">
+<header class="topbar">
+<a class="brand" href="../index.html">CKAD 오답노트</a>
+<span class="crumb">07. Job</span>
+<button type="button" class="quiz-toggle" aria-pressed="false" title="오답의 정답과 이유를 흐리게 가린다">정답 가리기</button>
+</header>
+<div class="layout">
+<nav class="toc" aria-label="이 페이지 목차">
+<details open>
+<summary>이 페이지</summary>
+<ol>
+<li><a href="#concepts">개념</a>
+<ol>
+<li><a href="#backofflimit">backoffLimit</a></li>
+<li><a href="#completions와-parallelism">completions와 parallelism</a></li>
+</ol>
+</li>
+<li><a href="#labs">🧪 랩 오답</a>
+<ol>
+<li><a href="#job-k-logs-jobsthrow-dice-job에서-나온-값-2는-뭔가"><span class="tag">Job</span> k logs jobs/throw-dice-job에서 나온 값 2는 뭔가?</a></li>
+</ol>
+</li>
+</ol>
+</details>
+</nav>
+<main class="content">
+<header class="page-head">
+<p class="eyebrow">NOTE 07</p>
+<h1>Job</h1>
+<p class="tldr"><span class="label">한 줄 요약</span><code>backoffLimit</code> = 실패하면 몇 번까지 재시도(기본 6). <code>completions</code> = 총 몇 번 성공해야 끝나나(기본 1). <code>parallelism</code> = 동시에 몇 개 돌리나.</p>
+</header>
+
+<section class="part concepts" id="concepts">
+<h2>개념</h2>
+<section class="concept" id="backofflimit">
+<h3><code>backoffLimit</code></h3>
+<p>Job이 <strong>실패했을 때 몇 번까지 다시 시도할지</strong> 정하는 설정이다. 기본값은 <strong>6</strong>. 이 횟수를 넘기면 Job은 <strong>Failed</strong>로 끝난다.</p>
+<div class="code" data-lang="yaml"><pre><code><span class="k">apiVersion</span>: batch/v1
+<span class="k">kind</span>: Job
+<span class="k">metadata</span>:
+  <span class="k">name</span>: report
+<span class="k">spec</span>:
+  <span class="k">backoffLimit</span>: 3                 <span class="c"># 3번까지 재시도</span>
+  <span class="k">template</span>:
+    <span class="k">spec</span>:
+      <span class="k">restartPolicy</span>: Never
+      <span class="k">containers</span>:
+      - <span class="k">name</span>: report
+        <span class="k">image</span>: busybox
+        <span class="k">command</span>: ["sh", "-c", "exit 1"]    <span class="c"># 일부러 실패</span></code></pre></div>
+<div class="code"><pre><code>1번째 실패 → 10초 후 재시도
+2번째 실패 → 20초 후 재시도
+3번째 실패 → 40초 후 재시도
+4번째 실패 → 한도 초과 → Job Failed (BackoffLimitExceeded)</code></pre></div>
+<ul>
+<li>이름이 <strong>back-off</strong>인 이유는 재시도 간격이 <strong>10초 → 20초 → 40초…</strong>처럼 점점 늘어나기 때문이다. 최대 6분까지 늘어난다.</li>
+<li class="tip">💡 Job의 <code>restartPolicy</code>는 <code>Never</code> 또는 <code>OnFailure</code>만 된다 (<code>Always</code> 불가).</li>
+</ul>
+</section>
+
+<section class="concept" id="completions와-parallelism">
+<h3><code>completions</code>와 <code>parallelism</code></h3>
+<p><code>completions: 10</code>은 "<strong>Pod가 성공적으로 끝나는 것을 총 10번 채워야 Job이 완료된다</strong>"는 뜻이다. 기본값은 1.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>필드</th><th>의미</th><th>기본값</th></tr></thead>
+<tbody>
+<tr><td><code>completions</code></td><td>총 <strong>몇 번 성공</strong>해야 끝나나</td><td>1</td></tr>
+<tr><td><code>parallelism</code></td><td>동시에 <strong>몇 개 Pod</strong>를 돌리나</td><td>1</td></tr>
+</tbody>
+</table></div>
+<div class="code" data-lang="yaml"><pre><code><span class="k">apiVersion</span>: batch/v1
+<span class="k">kind</span>: Job
+<span class="k">metadata</span>:
+  <span class="k">name</span>: batch-processor
+  <span class="k">namespace</span>: batch
+<span class="k">spec</span>:
+  <span class="k">parallelism</span>: 10
+  <span class="k">completions</span>: 10       <span class="c"># Pod 10개를 한꺼번에 띄우고, 10개가 다 성공하면 끝</span>
+  <span class="k">template</span>:
+    <span class="k">spec</span>:
+      <span class="k">restartPolicy</span>: Never
+      <span class="k">containers</span>:
+      - <span class="k">name</span>: processor
+        <span class="k">image</span>: processor-image:v1</code></pre></div>
+<ul>
+<li class="tip">💡 <code>completions: 3</code>, <code>parallelism: 1</code>이면 하나씩 차례로 돌려서 3번 성공하면 끝.</li>
+<li class="tip">💡 뼈대는 명령형으로 만들고 필드만 추가: <code>k create job &lt;이름&gt; --image=&lt;이미지&gt; --dry-run=client -o yaml &gt; job.yaml</code></li>
+</ul>
+</section>
+</section>
+
+<section class="part labs" id="labs">
+<h2>🧪 랩 오답</h2>
+<article class="lab" id="job-k-logs-jobsthrow-dice-job에서-나온-값-2는-뭔가">
+<h3><span class="tag">Job</span> <code>k logs jobs/throw-dice-job</code>에서 나온 값 <code>2</code>는 뭔가?</h3>
+<div class="code"><pre><code>$ k logs jobs/throw-dice-job
+Found 4 pods, using pod/throw-dice-job-zrl2c
+2</code></pre></div>
+<ul>
+<li class="answer"><p><strong>답</strong>: <code>2</code>는 <strong>주사위를 던진 결과</strong>다. throw-dice-job의 Pod 하나가 출력한 로그.</p>
+<div class="code"><pre><code>Found 4 pods, using pod/throw-dice-job-zrl2c   <span class="n">← 이 Job이 만든 Pod가 4개인데, 그중 zrl2c의 로그만 보여 줌</span>
+2                                              <span class="n">← zrl2c가 던진 주사위 값</span></code></pre></div></li>
+<li><p><strong>이 랩의 상황</strong>: KodeKloud의 throw-dice 이미지는 <strong>1~6 중 랜덤한 숫자를 출력</strong>한다.</p>
+<ul>
+<li>6이 나오면 성공(exit 0)</li>
+<li>그 외의 숫자면 실패(exit 1)</li>
+</ul></li>
+<li><p>그래서 6이 나올 때까지 Job이 Pod를 계속 새로 만든다(<code>backoffLimit</code>만큼). <strong>Pod가 4개</strong>라는 건 지금까지 4번 던졌다는 뜻이고, zrl2c는 그중 2가 나와서 실패한 Pod다.</p></li>
+<li><p class="tip">💡 Pod별로 보려면: <code>k get po -l job-name=throw-dice-job</code> → <code>k logs &lt;pod 이름&gt;</code></p></li>
+</ul>
+</article>
+</section>
+
+<nav class="pager">
+<a class="prev" href="06-probe-deployment.html"><span>← 이전</span>06. Probe · Deployment</a>
+<a class="next" href="08-service-ingress.html"><span>다음 →</span>08. Service · Ingress</a>
+</nav>
+</main>
+</div>
+</body>
+</html>
