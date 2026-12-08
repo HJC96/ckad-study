@@ -24,11 +24,13 @@
 <li><a href="#k-get-deploy의-ready-44">k get deploy의 READY 4/4</a></li>
 <li><a href="#배포-전략-strategytype-rollingupdate">배포 전략: StrategyType: RollingUpdate</a></li>
 <li><a href="#-롤아웃할-때-쓰는-명령">💡 롤아웃할 때 쓰는 명령</a></li>
+<li><a href="#카나리-배포-service-하나-뒤에-deployment-두-개">카나리 배포: Service 하나 뒤에 Deployment 두 개 <span class="dot" title="12/08 추가"></span></a></li>
 </ol>
 </li>
 <li><a href="#labs">🧪 랩 오답</a>
 <ol>
 <li><a href="#readinessliveness-앱이-freeze되면-어떻게-되나"><span class="tag">Readiness/Liveness</span> 앱이 freeze되면 어떻게 되나?</a></li>
+<li><a href="#카나리-배포-v2로-가는-트래픽을-20-미만으로-줄이기"><span class="tag">카나리 배포</span> v2로 가는 트래픽을 20% 미만으로 줄이기 <span class="dot" title="12/08 추가"></span></a></li>
 </ol>
 </li>
 </ol>
@@ -38,7 +40,7 @@
 <header class="page-head">
 <p class="eyebrow">NOTE 06</p>
 <h1>Probe · Deployment</h1>
-<p class="tldr"><span class="label">한 줄 요약</span>readiness 실패 → Service에서 빠짐(재시작 X). liveness 실패 → 컨테이너 재시작. 멈춘 컨테이너를 살리는 건 liveness뿐이다.</p>
+<p class="tldr"><span class="label">한 줄 요약</span>readiness 실패 → Service에서 빠짐(재시작 X). liveness 실패 → 컨테이너 재시작. 멈춘 컨테이너를 살리는 건 liveness뿐이다. 카나리 배포에서 각 버전이 받는 트래픽 비율은 Pod 수 비율이다.</p>
 </header>
 
 <section class="part concepts" id="concepts">
@@ -123,6 +125,21 @@ k rollout status deploy/frontend
 k rollout history deploy/frontend
 k rollout undo deploy/frontend                            <span class="c"># 이전 버전으로 되돌리기</span></code></pre></div>
 </section>
+
+<section class="concept" id="카나리-배포-service-하나-뒤에-deployment-두-개">
+<h3>카나리 배포: Service 하나 뒤에 Deployment 두 개 <span class="badge">12/08 추가</span></h3>
+<p>새 버전(v2)을 <strong>일부 트래픽에만</strong> 먼저 내보내는 방식이다. Service는 Deployment가 아니라 Pod 라벨을 보기 때문에(<a href="08-service-ingress.html#service는-pod의-라벨로-연결된다">08 참고</a>), 두 Deployment의 Pod에 <strong>Service selector와 같은 라벨</strong>을 붙이면 Service 하나가 두 버전에 트래픽을 나눈다.</p>
+<div class="code"><pre><code>frontend-service  (selector: app=frontend)
+   ├──▶ frontend     (v1)  Pod × 5   라벨 app=frontend
+   └──▶ frontend-v2  (v2)  Pod × 1   라벨 app=frontend</code></pre></div>
+<p>Service는 selector에 맞는 Pod들에 트래픽을 <strong>거의 균등하게</strong> 나눈다. 그래서 각 버전이 받는 비율은 Pod 수 비율이다.</p>
+<div class="code"><pre><code>v2 비율 ≈ v2 Pod 수 / (v1 Pod 수 + v2 Pod 수)        예: 1 / (5 + 1) ≈ 16.7%</code></pre></div>
+<ul>
+<li>비율을 바꾸려면 각 Deployment의 replicas를 조절한다.</li>
+<li class="tip">💡 실제 비율은 kube-proxy가 연결 단위로 Pod를 고르는 방식 때문에 조금씩 흔들린다. 시험에서는 Pod 수 비율로 판단한다.</li>
+<li class="tip">💡 블루/그린 배포는 비율을 나누지 않고, Service의 selector를 v1 라벨에서 v2 라벨로 <strong>한 번에</strong> 바꿔서 전환한다.</li>
+</ul>
+</section>
 </section>
 
 <section class="part labs" id="labs">
@@ -154,6 +171,42 @@ k rollout undo deploy/frontend                            <span class="c"># 이�
 </table></div>
 <p>이 문제는 "readiness만 있으면 트래픽 보호는 되지만 멈춘 컨테이너는 복구되지 않는다"는 걸 보여 주려는 것. 그래서 실무에서는 두 프로브를 같이 설정한다.</p></li>
 <li><p><strong>참고</strong>: readiness probe가 실패로 판정되기까지는 <code>periodSeconds × failureThreshold</code>만큼 시간이 걸린다. 그 사이에는 멈춘 Pod로 간 요청이 지연될 수 있다.</p></li>
+</ul>
+</article>
+
+<article class="lab" id="카나리-배포-v2로-가는-트래픽을-20-미만으로-줄이기">
+<h3><span class="tag">카나리 배포</span> v2로 가는 트래픽을 20% 미만으로 줄이기 <span class="badge">12/08 추가</span></h3>
+<ul>
+<li class="situation"><p><strong>상황</strong>: <code>frontend-service</code> 뒤에 Deployment <code>frontend</code>(v1)와 <code>frontend-v2</code>의 Pod가 함께 연결돼 있다. 요구사항:</p>
+<ol>
+<li>Service 트래픽 중 v2로 가는 비율이 <strong>20% 미만</strong></li>
+<li>v2 Pod는 <strong>최소 1개</strong></li>
+<li>v1의 replicas는 <strong>늘리면 안 됨</strong></li>
+</ol></li>
+<li class="answer"><p><strong>정답</strong>: v1을 늘릴 수 없으니 <strong>v2의 replicas를 줄인다.</strong> 예를 들어 v1이 5개라면 v2를 1개로.</p>
+<div class="code" data-lang="bash"><pre><code>k scale deploy frontend-v2 --replicas=1</code></pre></div></li>
+<li class="why"><p><strong>왜</strong>: 트래픽은 Pod 수 비율로 나뉜다(위 <a href="#카나리-배포-service-하나-뒤에-deployment-두-개">카나리 배포</a>). v1이 5개일 때:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>v2 replicas</th><th>v2 비율</th><th>조건</th></tr></thead>
+<tbody>
+<tr><td>2</td><td>2/7 ≈ 28.6%</td><td>❌</td></tr>
+<tr><td><strong>1</strong></td><td><strong>1/6 ≈ 16.7%</strong></td><td>✅</td></tr>
+<tr><td>0</td><td>0%</td><td>❌ 최소 1개 조건 위반</td></tr>
+</tbody>
+</table></div>
+<p>일반식은 <code>v2 &lt; v1 ÷ 4</code>다. v1이 4개 이하면 v2를 1개로 줄여도 20% 이상이 된다(v1이 4개면 1/5 = 20%로 "미만"이 아님). 그때는 다른 방법을 찾아야 하니 <strong>v1 개수부터 꼭 확인</strong>한다.</p></li>
+<li><p><strong>풀이 순서</strong>:</p>
+<div class="code" data-lang="bash"><pre><code>k get deploy frontend frontend-v2         <span class="c"># 1. 각각 replicas 확인</span>
+k describe svc frontend-service           <span class="c">#    Selector 확인</span>
+k get pods --show-labels                  <span class="c">#    두 Deployment의 Pod가 selector에 맞는지</span>
+k get endpoints frontend-service          <span class="c">#    Service에 연결된 Pod IP 개수</span>
+
+k scale deploy frontend-v2 --replicas=1   <span class="c"># 2. 계산한 값으로 v2 축소</span>
+
+k get deploy frontend frontend-v2         <span class="c"># 3. 검증</span>
+k get endpoints frontend-service          <span class="c">#    IP 개수가 v1 + 1인지</span></code></pre></div></li>
+<li><p class="warn">⚠️ v2 Pod 라벨이 Service selector와 안 맞으면 v2로는 트래픽이 아예 안 간다(0%). 문제 의도와 다르다. <code>--show-labels</code>로 v2 Pod에도 selector 라벨(예: <code>app: frontend</code>)이 있는지 보고, 없으면 <code>k edit deploy frontend-v2</code>에서 <code>spec.template.metadata.labels</code>에 추가한다.</p></li>
+<li class="next"><p><strong>다음엔</strong>: 카나리 비율 문제는 "v1 개수 확인 → <code>v2 &lt; v1 ÷ 4</code>가 되게 v2 replicas 조정 → endpoints 개수로 검증" 순서로 푼다.</p></li>
 </ul>
 </article>
 </section>

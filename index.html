@@ -32,14 +32,15 @@
 <a class="card" href="notes/03-command-shell.html"><span class="num">03</span><span class="title">command · args · 셸</span><span class="kw">sh -c, 셸 문법, k exec + $변수 함정, ENTRYPOINT/CMD ↔ command/args</span></a>
 <a class="card" href="notes/04-secret-resource-security.html"><span class="num">04</span><span class="title">Secret · 리소스 · 보안 설정</span><span class="kw">data vs stringData, Secret type, Mi vs M, capabilities(SYS_TIME), automountServiceAccountToken</span></a>
 <a class="card" href="notes/05-scheduling.html"><span class="num">05</span><span class="title">스케줄링: taint/toleration, nodeAffinity</span><span class="kw">taint 효과, toleration, affinity 종류, operator: Exists</span></a>
-<a class="card" href="notes/06-probe-deployment.html"><span class="num">06</span><span class="title">Probe · Deployment</span><span class="kw">readiness vs liveness, READY 4/4, RollingUpdate vs Recreate</span></a>
+<a class="card" href="notes/06-probe-deployment.html"><span class="num">06</span><span class="title">Probe · Deployment</span><span class="kw">readiness vs liveness, READY 4/4, RollingUpdate vs Recreate, 카나리 배포 트래픽 비율</span></a>
 <a class="card" href="notes/07-job.html"><span class="num">07</span><span class="title">Job</span><span class="kw">backoffLimit, completions, parallelism</span></a>
-<a class="card" href="notes/08-service-ingress.html"><span class="num">08</span><span class="title">Service · Ingress</span><span class="kw">Deployment/Service/Ingress 역할, Ingress Controller 찾기, IngressClass, rewrite-target</span></a>
+<a class="card" href="notes/08-service-ingress.html"><span class="num">08</span><span class="title">Service · Ingress</span><span class="kw">Deployment/Service/Ingress 역할, selector ↔ Pod 라벨, containerPort vs port/targetPort, Ingress Controller 찾기, IngressClass, rewrite-target</span></a>
 <a class="card" href="notes/09-networkpolicy.html"><span class="num">09</span><span class="title">NetworkPolicy</span><span class="kw">Ingress/Egress, 화이트리스트, ping(ICMP), egress to: + DNS 53, AND vs OR</span></a>
 <a class="card" href="notes/10-storage.html"><span class="num">10</span><span class="title">스토리지: PV · PVC · StorageClass</span><span class="kw">PV/PVC 바인딩 규칙, reclaim policy, pvc-protection, StorageClass, VolumeBindingMode</span></a>
 <a class="card" href="notes/11-kubeconfig-rbac.html"><span class="num">11</span><span class="title">kubeconfig · RBAC · 사용자</span><span class="kw">context, Role/RoleBinding, apiGroups: [""], ClusterRole, 401 vs 403, can-i --as</span></a>
 <a class="card" href="notes/12-admission-controller.html"><span class="num">12</span><span class="title">Admission Controller · Webhook</span><span class="kw">요청이 거치는 세 관문, 내장 admission vs Webhook Configuration, enable/disable-admission-plugins, rules, failurePolicy, TLS Secret</span><span class="badge">12/05 추가</span></a>
 <a class="card" href="notes/13-api-versions.html"><span class="num">13</span><span class="title">API 버전 · alpha API 켜기</span><span class="kw">Major.Minor.Patch, preferred version, kubectl proxy, --runtime-config, crictl</span><span class="badge">12/05 추가</span></a>
+<a class="card" href="notes/14-crd.html"><span class="num">14</span><span class="title">CRD · 커스텀 리소스</span><span class="kw">CRD vs CR, &lt;plural&gt;.&lt;group&gt;, scope, names·shortNames, openAPIV3Schema, apply 순서, get all에 안 나옴, explain으로 spec 필드 보기</span><span class="badge">12/08 추가</span></a>
 </div>
 </section>
 
@@ -69,10 +70,13 @@
 <li>toleration은 "그 노드에 가도 된다"는 허락일 뿐, 그 노드로 <strong>보내지는</strong> 않는다. 보내려면 nodeAffinity <a class="ref" href="notes/05-scheduling.html">05</a></li>
 <li>값이 빈 라벨(<code>node-role.kubernetes.io/control-plane=</code>)은 <code>operator: Exists</code> <a class="ref" href="notes/05-scheduling.html">05</a></li>
 <li>readiness 실패 = 트래픽만 끊김(재시작 없음), liveness 실패 = 컨테이너 재시작 <a class="ref" href="notes/06-probe-deployment.html">06</a></li>
+<li>카나리 배포에서 각 버전의 트래픽 비율은 Pod 수 비율이다. v2를 20% 미만으로 하려면 <code>v2 &lt; v1 ÷ 4</code>가 되게 v2 replicas를 줄인다 <span class="badge">12/08</span> <a class="ref" href="notes/06-probe-deployment.html#카나리-배포-service-하나-뒤에-deployment-두-개">06</a></li>
 </ol>
 
 <h3>네트워크</h3>
-<ol start="13">
+<ol start="14">
+<li>Service는 Deployment를 모른다. selector로 <strong>Pod 라벨</strong>을 찾을 뿐이다. Endpoints가 비어 있으면 selector와 라벨이 안 맞는 것: <code>k get ep &lt;svc&gt;</code>, <code>k get po --show-labels</code> <span class="badge">12/08</span> <a class="ref" href="notes/08-service-ingress.html#service는-pod의-라벨로-연결된다">08</a></li>
+<li>트래픽 규칙은 Service의 <code>port</code>(입구)와 <code>targetPort</code>(Pod로 넘길 포트)다. Deployment의 <code>containerPort</code>는 빠져도 동작하는 메모 <span class="badge">12/08</span> <a class="ref" href="notes/08-service-ingress.html#포트는-어디에-적나-containerport-vs-porttargetport">08</a></li>
 <li>NetworkPolicy에 <code>ports:</code>가 있으면 그 포트만 열린다. ping(ICMP)도 막힌다 <a class="ref" href="notes/09-networkpolicy.html">09</a></li>
 <li>Egress 규칙은 <code>from:</code>이 아니라 <code>to:</code>. DNS(53, UDP/TCP)도 열어야 Service 이름으로 접속된다 <a class="ref" href="notes/09-networkpolicy.html">09</a></li>
 <li>NetworkPolicy의 <code>Ingress</code>는 "들어오는 방향"이라는 뜻일 뿐, <code>kind: Ingress</code>와는 무관 <a class="ref" href="notes/09-networkpolicy.html">09</a></li>
@@ -80,13 +84,13 @@
 </ol>
 
 <h3>스토리지</h3>
-<ol start="17">
+<ol start="20">
 <li>PV 바인딩에 이름은 상관없다. 용량·accessModes·storageClassName 등이 맞아야 한다. Pending PVC는 describe의 <code>Access Modes:</code>가 비어 있으니 <code>-o yaml</code>로 본다 <a class="ref" href="notes/10-storage.html">10</a></li>
 <li>Pod가 쓰고 있는 PVC는 지워도 <code>Terminating</code>에서 멈춘다(pvc-protection). Pod를 지워야 끝난다 <a class="ref" href="notes/10-storage.html">10</a></li>
 </ol>
 
 <h3>권한 · API 서버</h3>
-<ol start="19">
+<ol start="22">
 <li>Role의 <code>apiGroups: [""]</code>는 core 그룹(pods, configmaps, secrets…). nodes·PV처럼 네임스페이스가 없는 리소스는 ClusterRole로 <a class="ref" href="notes/11-kubeconfig-rbac.html">11</a></li>
 <li>Kubernetes에는 사용자 객체가 없다. 인증 실패는 401, 권한 없음은 403 <a class="ref" href="notes/11-kubeconfig-rbac.html#인증401과-인가403">11</a></li>
 <li><code>k auth can-i ... --as &lt;이름&gt;</code>은 이름에 오타가 있어도 에러 없이 <code>no</code>가 나온다 <a class="ref" href="notes/11-kubeconfig-rbac.html">11</a></li>
@@ -96,6 +100,14 @@
 <li>"Kubernetes API version 1.22.2"는 릴리스 버전(Major.Minor.Patch)이다. YAML의 <code>apiVersion</code>이 아니다 <span class="badge">12/05</span> <a class="ref" href="notes/13-api-versions.html#kubernetes-버전-번호-majorminorpatch">13</a></li>
 <li>preferred version은 <code>kubectl proxy --port=8001 &amp;</code> 다음 <code>curl localhost:8001/apis/&lt;그룹&gt;</code>의 <code>preferredVersion</code> <span class="badge">12/05</span> <a class="ref" href="notes/13-api-versions.html#api-그룹과-preferred-version">13</a></li>
 <li>alpha API는 kube-apiserver manifest에 <code>--runtime-config=&lt;그룹&gt;/&lt;버전&gt;</code>을 추가해 켠다. 백업은 manifests 폴더 밖에 <span class="badge">12/05</span> <a class="ref" href="notes/13-api-versions.html#api-버전-controlplane에서-rbacauthorizationk8siov1alpha1-켜기">13</a></li>
+</ol>
+
+<h3>CRD</h3>
+<ol start="31">
+<li>CRD 이름은 <code>&lt;plural&gt;.&lt;group&gt;</code>, CR의 <code>apiVersion</code>은 <code>&lt;group&gt;/&lt;version&gt;</code>. CRD 자체는 항상 cluster-scoped이고, <code>scope</code>는 CR의 범위다 <span class="badge">12/08</span> <a class="ref" href="notes/14-crd.html#crd-yaml-구조">14</a></li>
+<li>CRD를 먼저 apply해야 CR이 만들어진다. 순서가 바뀌면 <code>no matches for kind</code> 에러 <span class="badge">12/08</span> <a class="ref" href="notes/14-crd.html#crd와-cr-종류-등록과-객체-생성">14</a></li>
+<li><code>k get all</code>에는 CR도 ConfigMap도 안 나온다. <code>k get &lt;plural 또는 shortName&gt;</code>으로 직접 조회한다 <span class="badge">12/08</span> <a class="ref" href="notes/14-crd.html#k-get-all에-cr이-안-나오는-이유">14</a></li>
+<li>CR의 spec 필드는 <code>k explain &lt;plural&gt;.spec</code>이 가장 빠르다. <code>describe</code>는 키 첫 글자를 대문자로 바꿔 보여 준다 <span class="badge">12/08</span> <a class="ref" href="notes/14-crd.html#crd-collectorsmonitoringcontroller의-spec-필드는">14</a></li>
 </ol>
 </section>
 
@@ -113,7 +125,7 @@
 <ol>
 <li>주제에 맞는 노트 파일(<code>notes/*.html</code>)을 열어 <code>&lt;section class="part labs" id="labs"&gt;</code> 안에 아래 템플릿을 붙여 넣고 채운다. 비어 있는 노트라면 "아직 없음" 문단을 지운다.</li>
 <li>목차(왼쪽 "이 페이지")에도 보이게 하려면 <code>&lt;nav class="toc"&gt;</code>의 <code>labs</code> 항목 아래에 <code>&lt;li&gt;&lt;a href="#고유-id"&gt;…&lt;/a&gt;&lt;/li&gt;</code>를 추가한다.</li>
-<li>맞는 노트가 없으면 비슷한 노트를 복사해 <code>notes/14-주제.html</code>을 만들고, 이 페이지의 카드와 앞 노트의 "다음" 링크를 고친다.</li>
+<li>맞는 노트가 없으면 비슷한 노트를 복사해 <code>notes/15-주제.html</code>을 만들고, 이 페이지의 카드와 앞 노트의 "다음" 링크를 고친다.</li>
 <li>코드 안의 <code>&lt;</code>, <code>&gt;</code>, <code>&amp;</code>는 <code>&amp;lt;</code>, <code>&amp;gt;</code>, <code>&amp;amp;</code>로 바꿔 쓴다.</li>
 </ol>
 <div class="code" data-lang="html"><pre><code>&lt;article class="lab" id="고유-id"&gt;
@@ -132,6 +144,7 @@
 <section id="업데이트-기록">
 <h2>업데이트 기록</h2>
 <ul class="history">
+<li><strong>2026-12-08</strong>: Notion에 새로 올린 스크린샷 10장을 정리해 <a href="notes/14-crd.html">14. CRD · 커스텀 리소스</a>를 추가함. <a href="notes/08-service-ingress.html">08</a>에는 Service가 Pod 라벨로 연결되는 원리와 포트 정리를, <a href="notes/06-probe-deployment.html">06</a>에는 카나리 배포 개념과 랩을 넣음. 시험 직전 체크리스트에 7개 추가. 새로 들어간 부분에는 <span class="badge">12/08 추가</span> 표시.</li>
 <li><strong>2026-12-05</strong>: 노트를 Markdown에서 HTML로 옮김. Notion에 새로 올린 스크린샷 10장을 정리해 <a href="notes/12-admission-controller.html">12. Admission Controller · Webhook</a>, <a href="notes/13-api-versions.html">13. API 버전 · alpha API 켜기</a>를 추가하고, 01에 describe vs explain, 04와 11에 연결 링크를 넣음. 새로 들어간 부분에는 <span class="badge">12/05 추가</span> 표시.</li>
 <li><strong>2026-12-04</strong>: Notion Lab 페이지의 스크린샷 67장과 메모로 첫 정리.</li>
 </ul>

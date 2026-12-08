@@ -21,6 +21,9 @@
 <li><a href="#concepts">개념</a>
 <ol>
 <li><a href="#deployment-vs-service-vs-ingress">Deployment vs Service vs Ingress</a></li>
+<li><a href="#service는-pod의-라벨로-연결된다">Service는 Pod의 라벨로 연결된다 <span class="dot" title="12/08 추가"></span></a></li>
+<li><a href="#연결-정보가-service-쪽에-있는-이유">연결 정보가 Service 쪽에 있는 이유 <span class="dot" title="12/08 추가"></span></a></li>
+<li><a href="#포트는-어디에-적나-containerport-vs-porttargetport">포트는 어디에 적나: containerPort vs port/targetPort <span class="dot" title="12/08 추가"></span></a></li>
 <li><a href="#ingress-리소스-kind-ingress">Ingress 리소스 (kind: Ingress)</a></li>
 <li><a href="#ingress-controller">Ingress Controller</a></li>
 <li><a href="#rewrite-target">rewrite-target</a></li>
@@ -40,7 +43,7 @@
 <header class="page-head">
 <p class="eyebrow">NOTE 08</p>
 <h1>Service · Ingress</h1>
-<p class="tldr"><span class="label">한 줄 요약</span>Deployment는 Pod를 띄우고, Service는 Pod 묶음에 고정 주소를 주고, Ingress는 외부 요청을 URL별로 Service에 나눈다. Ingress는 <strong>규칙 문서</strong>일 뿐이고, 실제로 일하는 건 <strong>Ingress Controller</strong>(평범한 Deployment)다.</p>
+<p class="tldr"><span class="label">한 줄 요약</span>Deployment는 Pod를 띄우고, Service는 Pod 묶음에 고정 주소를 주고, Ingress는 외부 요청을 URL별로 Service에 나눈다. Service는 Deployment를 모르고 <strong>Pod 라벨</strong>로만 Pod를 찾는다. Ingress는 <strong>규칙 문서</strong>일 뿐이고, 실제로 일하는 건 <strong>Ingress Controller</strong>(평범한 Deployment)다.</p>
 </header>
 
 <section class="part concepts" id="concepts">
@@ -82,6 +85,130 @@
 </table></div>
 <ul>
 <li>이미 떠 있는 Pod에 Service를 붙이는 <code>k expose</code>는 <a href="01-kubectl.html">01. kubectl</a> 참고.</li>
+</ul>
+</section>
+
+<section class="concept" id="service는-pod의-라벨로-연결된다">
+<h3>Service는 Pod의 라벨로 연결된다 <span class="badge">12/08 추가</span></h3>
+<p>Deployment와 Service는 서로를 직접 가리키지 않는다. <strong>Service의 <code>selector</code>가 Pod의 라벨을 찾아갈 뿐</strong>이다.</p>
+<div class="code"><pre><code>Deployment ──만들고 라벨을 붙임──▶ Pod (app=web) ◀──selector로 찾음── Service</code></pre></div>
+<div class="code" data-lang="yaml"><pre><code><span class="c"># Deployment</span>
+<span class="k">apiVersion</span>: apps/v1
+<span class="k">kind</span>: Deployment
+<span class="k">metadata</span>:
+  <span class="k">name</span>: web
+  <span class="k">labels</span>:
+    <span class="k">team</span>: a        <span class="c"># ① Deployment 자신의 라벨 (Service 연결과 무관)</span>
+<span class="k">spec</span>:
+  <span class="k">replicas</span>: 3
+  <span class="k">selector</span>:
+    <span class="k">matchLabels</span>:
+      <span class="k">app</span>: web     <span class="c"># ② Deployment가 "내 Pod"를 찾는 기준</span>
+  <span class="k">template</span>:
+    <span class="k">metadata</span>:
+      <span class="k">labels</span>:
+        <span class="k">app</span>: web   <span class="c"># ③ 만들어지는 Pod에 붙는 라벨 ← Service가 보는 건 이것</span>
+    <span class="k">spec</span>:
+      <span class="k">containers</span>:
+      - <span class="k">name</span>: nginx
+        <span class="k">image</span>: nginx
+---
+<span class="c"># Service</span>
+<span class="k">apiVersion</span>: v1
+<span class="k">kind</span>: Service
+<span class="k">metadata</span>:
+  <span class="k">name</span>: web-svc
+<span class="k">spec</span>:
+  <span class="k">selector</span>:
+    <span class="k">app</span>: web       <span class="c"># ③의 Pod 라벨과 매칭</span>
+  <span class="k">ports</span>:
+  - <span class="k">port</span>: 80
+    <span class="k">targetPort</span>: 80</code></pre></div>
+<ul>
+<li>Deployment YAML 어디에도 <code>web-svc</code>라는 이름이 없다. Service가 <code>app=web</code> 라벨을 가진 Pod를 알아서 찾아갈 뿐이다.</li>
+<li>그래서 <strong>다른 Deployment가 만든 Pod라도</strong> 라벨이 <code>app=web</code>이면 같은 Service에 묶인다. 카나리 배포가 이 성질을 쓴다 → <a href="06-probe-deployment.html#카나리-배포-service-하나-뒤에-deployment-두-개">06. 카나리 배포</a></li>
+<li class="warn">⚠️ <code>k expose deployment web --port=80</code> 때문에 Deployment와 Service가 직접 연결되는 것처럼 느껴진다. 하지만 expose는 <strong>Deployment의 selector를 복사해서 Service를 만들어 주는 편의 기능</strong>일 뿐이다(<a href="01-kubectl.html#kubectl-expose-이미-떠-있는-pod에-service-붙이기">01. expose</a>). 만들어진 뒤에는 라벨로만 연결된다.</li>
+</ul>
+<p>어떤 Service가 어떤 Pod에 연결됐는지 확인하는 방법:</p>
+<div class="code" data-lang="bash"><pre><code>k describe svc web-svc          <span class="c"># Selector, Endpoints(연결된 Pod IP) 확인</span>
+k get endpoints web-svc         <span class="c"># 연결된 Pod IP 목록</span>
+k get pods -l app=web -o wide   <span class="c"># 그 라벨의 Pod와 IP를 대조</span>
+k get pods --show-labels        <span class="c"># Pod에 붙은 라벨 확인</span></code></pre></div>
+<ul>
+<li class="warn">⚠️ <strong>Endpoints가 비어 있으면 selector와 Pod 라벨이 안 맞는 것</strong>이다. 시험에 자주 나오는 트러블슈팅 포인트.</li>
+</ul>
+</section>
+
+<section class="concept" id="연결-정보가-service-쪽에-있는-이유">
+<h3>연결 정보가 Service 쪽에 있는 이유 <span class="badge">12/08 추가</span></h3>
+<p><strong>내가 했던 질문</strong>: "Deployment를 apply하면 Pod가 뜨고, Service를 apply한다고 Pod가 뜨는 것도 아니다. Service는 포트 정보처럼 Deployment를 올릴 때 필요한 부수 정보일 뿐인데, 왜 어떤 Deployment와 연결되는지가 Service에 적혀 있나?"</p>
+<p>핵심은 <strong>"Service는 Deployment를 올릴 때 필요한 부수 정보"라는 전제가 틀렸다</strong>는 것이다. 이 전제를 고치면 나머지가 풀린다.</p>
+<h4 id="service-없이도-pod는-정상-동작한다">Service 없이도 Pod는 정상 동작한다</h4>
+<p>Deployment YAML에는 Pod를 띄우는 데 필요한 정보가 이미 다 들어 있다.</p>
+<div class="code" data-lang="yaml"><pre><code><span class="k">kind</span>: Deployment
+<span class="k">spec</span>:
+  <span class="k">replicas</span>: 3
+  <span class="k">template</span>:
+    <span class="k">spec</span>:
+      <span class="k">containers</span>:
+      - <span class="k">image</span>: order-api        <span class="c"># 무엇을 실행할지</span>
+        <span class="k">ports</span>:
+        - <span class="k">containerPort</span>: 8080   <span class="c"># 앱이 듣는 포트 (사실상 메모)</span>
+        <span class="k">env</span>: ...                <span class="c"># 설정</span></code></pre></div>
+<p><code>k apply</code>하면 Pod 3개가 뜨고, 각 Pod는 자기 IP의 8080 포트에서 요청을 받는다. Service가 없어도 Pod IP로 직접 접속하면 응답한다.</p>
+<div class="code" data-lang="bash"><pre><code>k get po -o wide                                                  <span class="c"># Pod IP 확인 (예: 10.244.1.5)</span>
+k run tmp --rm -it --image=busybox -- wget -qO- 10.244.1.5:8080   <span class="c"># Service 없이도 응답이 온다</span></code></pre></div>
+<p>Service는 Pod를 띄우는 데 쓰이지 않는다. 그래서 Deployment에 Service 정보가 없어도 아무 문제 없다.</p>
+<h4 id="service는-호출하는-쪽을-위한-것">Service는 호출하는 쪽을 위한 것</h4>
+<p>Pod IP는 Pod가 새로 만들어질 때마다 바뀌고, Pod가 3개면 어디로 보낼지도 정해야 한다. 그래서 <strong>호출하는 쪽</strong>(프런트엔드, 다른 서비스)을 위해 <strong>고정된 대표 주소 + 분산 장치</strong>를 따로 둔 것이 Service다. EC2 시절 구조와 똑같다.</p>
+<div class="code"><pre><code>EC2 시절    : ALB     ── Target Group: [EC2-a, EC2-b, EC2-c] ── Spring Boot
+쿠버네티스  : Service ── selector: app=order → [Pod, Pod, Pod] ── Spring Boot</code></pre></div>
+<div class="table-wrap"><table>
+<thead><tr><th>질문</th><th>EC2 + ALB</th><th>Kubernetes</th></tr></thead>
+<tbody>
+<tr><td>앱이 로드밸런서를 알아야 하나?</td><td>❌ 몰라도 됨</td><td>❌ Deployment는 Service를 몰라도 됨</td></tr>
+<tr><td>"어느 서버로 보낼지"는 어디에 적나?</td><td><strong>ALB의 Target Group</strong></td><td><strong>Service의 selector</strong></td></tr>
+<tr><td>로드밸런서 없이도 뜨나?</td><td>✅ EC2 뜸</td><td>✅ Pod 뜸</td></tr>
+</tbody>
+</table></div>
+<p>ALB 설정에 "이 EC2들로 보내라"가 들어 있는 것처럼, <strong>트래픽을 나눠 주는 쪽(Service)이 목적지 정보를 갖는다.</strong> 받는 쪽(Pod)은 누가 보내 주는지 알 필요가 없다. 위 표의 식당 비유로 보면:</p>
+<div class="code"><pre><code>Deployment = 요리사 고용 (요리사는 주방에서 요리만 한다)
+Service    = 대표 전화번호 + 교환원
+             교환원 메모: "주문 전화는 '주방' 소속 요리사 아무에게나 연결" <span class="n">← selector</span></code></pre></div>
+<p>요리사는 대표 번호를 몰라도 요리할 수 있다. 전화를 연결해 주는 <strong>교환원이 요리사 명단을 알아야</strong> 한다.</p>
+<div class="code"><pre><code>Deployment = 앱을 실행하는 것  → 실행에 필요한 정보만 가짐
+Service    = 앱으로 가는 입구  → "어디로 보낼지"는 입구가 알아야 함
+둘은 서로 모르고, Pod의 라벨에서만 만난다</code></pre></div>
+</section>
+
+<section class="concept" id="포트는-어디에-적나-containerport-vs-porttargetport">
+<h3>포트는 어디에 적나: <code>containerPort</code> vs <code>port</code>/<code>targetPort</code> <span class="badge">12/08 추가</span></h3>
+<p><strong>내가 했던 질문</strong>: "포트 정보를 Deployment에 적는 거였나? Service에 정의했던 걸로 기억하는데?" → 둘 다 적을 수 있지만, <strong>실제로 동작에 필요한 건 Service의 포트</strong>다. 기억이 맞다.</p>
+<div class="code" data-lang="yaml"><pre><code><span class="c"># Deployment (Pod 템플릿)</span>
+<span class="k">containers</span>:
+- <span class="k">image</span>: order-api
+  <span class="k">ports</span>:
+  - <span class="k">containerPort</span>: 8080   <span class="c"># 선택 사항 (없어도 됨)</span>
+---
+<span class="c"># Service</span>
+<span class="k">spec</span>:
+  <span class="k">selector</span>: {app: order}
+  <span class="k">ports</span>:
+  - <span class="k">port</span>: 80              <span class="c"># 필수: 호출하는 쪽이 접속할 포트</span>
+    <span class="k">targetPort</span>: 8080      <span class="c"># 실제로 넘겨줄 Pod 포트</span></code></pre></div>
+<div class="table-wrap"><table>
+<thead><tr><th>위치</th><th>뜻</th><th>빼면</th></tr></thead>
+<tbody>
+<tr><td>Deployment <code>containerPort: 8080</code></td><td>앱이 <strong>실제로 듣는</strong> 포트를 적어 둔 메모 (앱의 사정)</td><td>아무 문제 없음</td></tr>
+<tr><td>Service <code>port: 80</code></td><td><strong>호출하는 쪽이 접속할</strong> 포트 (입구의 사정)</td><td>Service를 만들 수 없음</td></tr>
+<tr><td>Service <code>targetPort: 8080</code></td><td>입구에서 <strong>Pod의 몇 번으로 넘길지</strong> (전달 규칙)</td><td>💡 <code>port</code>와 같은 값으로 처리됨</td></tr>
+</tbody>
+</table></div>
+<p>Service의 포트도 Deployment의 부수 정보가 아니라 <strong>입구(로드밸런서)의 설정</strong>이다.</p>
+<h4 id="containerport를-빼도-되는-이유">containerPort를 빼도 되는 이유</h4>
+<p>포트를 여는 건 <strong>앱 자신</strong>이다. Spring Boot는 <code>server.port=8080</code> 설정대로 8080에서 듣고, Kubernetes가 열어 주는 게 아니다. 그래서 <code>containerPort</code>를 안 쓰거나 다른 번호를 써도 앱은 8080에서 응답한다. Dockerfile의 <code>EXPOSE</code>가 문서용인 것과 같다.</p>
+<ul>
+<li class="tip">💡 예외: Service의 <code>targetPort</code>에 숫자 대신 <strong>이름</strong>(예: <code>targetPort: http</code>)을 쓰면, Pod의 <code>ports</code>에 그 <code>name</code>을 가진 <code>containerPort</code>가 있어야 한다. 이때는 메모가 아니라 실제로 쓰인다.</li>
 </ul>
 </section>
 

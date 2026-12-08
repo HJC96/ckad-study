@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>14. CRD · 커스텀 리소스 · CKAD 오답노트</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/app.js" defer></script>
+</head>
+<body class="note-page">
+<header class="topbar">
+<a class="brand" href="../index.html">CKAD 오답노트</a>
+<span class="crumb">14. CRD · 커스텀 리소스</span>
+<button type="button" class="quiz-toggle" aria-pressed="false" title="오답의 정답과 이유를 흐리게 가린다">정답 가리기</button>
+</header>
+<div class="layout">
+<nav class="toc" aria-label="이 페이지 목차">
+<details open>
+<summary>이 페이지</summary>
+<ol>
+<li><a href="#concepts">개념</a>
+<ol>
+<li><a href="#crd와-cr-종류-등록과-객체-생성">CRD와 CR: 종류 등록과 객체 생성 <span class="dot" title="12/08 추가"></span></a></li>
+<li><a href="#crd-yaml-구조">CRD YAML 구조 <span class="dot" title="12/08 추가"></span></a></li>
+<li><a href="#scope-namespaced-vs-cluster">scope: Namespaced vs Cluster <span class="dot" title="12/08 추가"></span></a></li>
+<li><a href="#k-get-all에-cr이-안-나오는-이유">k get all에 CR이 안 나오는 이유 <span class="dot" title="12/08 추가"></span></a></li>
+</ol>
+</li>
+<li><a href="#labs">🧪 랩 오답</a>
+<ol>
+<li><a href="#crd-crd는-namespaced와-cluster-scoped-중-하나로-정의할-수-있다"><span class="tag">CRD</span> CRD는 namespaced와 cluster-scoped 중 하나로 정의할 수 있다? <span class="dot" title="12/08 추가"></span></a></li>
+<li><a href="#crd-internalsdatasetskodekloudcom-crd-완성하고-cr-만들기"><span class="tag">CRD</span> internals.datasets.kodekloud.com CRD 완성하고 CR 만들기 <span class="dot" title="12/08 추가"></span></a></li>
+<li><a href="#crd-collectorsmonitoringcontroller의-spec-필드는"><span class="tag">CRD</span> collectors.monitoring.controller의 spec 필드는? <span class="dot" title="12/08 추가"></span></a></li>
+</ol>
+</li>
+</ol>
+</details>
+</nav>
+<main class="content">
+<header class="page-head">
+<p class="eyebrow">NOTE 14</p>
+<h1>CRD · 커스텀 리소스</h1>
+<p class="tldr"><span class="label">한 줄 요약</span>CRD는 API 서버에 <strong>새 리소스 종류</strong>를 등록하는 것(DB의 <code>CREATE TABLE</code>)이고, CR은 그 종류로 만든 <strong>객체</strong>다(<code>INSERT</code>). 둘 다 etcd에 저장될 뿐이라, 지켜보는 컨트롤러가 없으면 아무것도 실행되지 않는다. CRD 자체는 항상 cluster-scoped이고, <code>spec.scope</code>는 CR의 범위를 정한다.</p>
+</header>
+
+<section class="part concepts" id="concepts">
+<h2>개념</h2>
+<section class="concept" id="crd와-cr-종류-등록과-객체-생성">
+<h3>CRD와 CR: 종류 등록과 객체 생성 <span class="badge">12/08 추가</span></h3>
+<p>CRD(CustomResourceDefinition)를 apply하면 <strong>새 리소스 종류</strong>가 생기고, CR(Custom Resource)을 apply하면 <strong>그 종류의 객체</strong>가 하나 생긴다. 둘 다 <strong>etcd에 저장되는 API 객체</strong>일 뿐이고, Pod나 컨테이너처럼 실행되는 것은 하나도 없다.</p>
+<div class="table-wrap"><table>
+<thead><tr><th></th><th>CRD (<code>crd.yaml</code>)</th><th>CR (<code>custom.yaml</code>)</th></tr></thead>
+<tbody>
+<tr><td>만들어지는 것</td><td>새 리소스 종류 <code>Internal</code></td><td><code>Internal</code> 객체 <code>internal-space</code></td></tr>
+<tr><td>DB 비유</td><td><code>CREATE TABLE</code></td><td><code>INSERT</code>로 행 하나</td></tr>
+<tr><td>범위</td><td>항상 cluster-scoped</td><td>CRD의 <code>spec.scope</code>를 따름</td></tr>
+<tr><td>apply하면</td><td>API 서버에 엔드포인트가 열리고 <code>k get internals</code>를 쓸 수 있다</td><td>스키마 검증을 통과하면 etcd에 저장된다. 그걸로 끝</td></tr>
+</tbody>
+</table></div>
+<p>CRD를 apply하면 API 서버에 이런 경로가 생긴다.</p>
+<div class="code"><pre><code>/apis/datasets.kodekloud.com/v1/namespaces/{namespace}/internals</code></pre></div>
+<ul>
+<li><code>scope: Namespaced</code>라서 경로에 <code>namespaces/{namespace}</code>가 들어간다.</li>
+<li>API 서버는 CR이 들어오면 CRD의 <code>openAPIV3Schema</code> 규칙으로 검증한다. 예를 들어 <code>range</code>가 integer로 정의돼 있으면 정수만 받는다.</li>
+<li>CR이 저장돼도 그걸 보고 움직이는 <strong>컨트롤러가 없으면</strong> Pod 생성 같은 일은 일어나지 않는다. 실제로 동작하게 하려면 이 리소스를 watch하는 컨트롤러를 따로 배포해야 한다.</li>
+<li class="warn">⚠️ <strong>apply 순서</strong>: CRD가 등록되기 전에 CR을 apply하면 <code>no matches for kind "Internal"</code> 에러가 난다. CRD가 먼저다.</li>
+<li class="tip">💡 CRD와 그 리소스를 지켜보는 컨트롤러를 묶어서 배포하는 방식을 <strong>Operator</strong>라고 부른다. "Controller"라는 이름의 뜻은 <a href="08-service-ingress.html#ingress-controller">08. Ingress Controller</a> 참고.</li>
+</ul>
+</section>
+
+<section class="concept" id="crd-yaml-구조">
+<h3>CRD YAML 구조 <span class="badge">12/08 추가</span></h3>
+<p>아래 랩에서 완성한 <code>Internal</code> CRD다. 주석은 각 필드가 CR의 어디와 이어지는지 적은 것.</p>
+<div class="code" data-lang="yaml"><pre><code><span class="k">apiVersion</span>: apiextensions.k8s.io/v1
+<span class="k">kind</span>: CustomResourceDefinition
+<span class="k">metadata</span>:
+  <span class="k">name</span>: internals.datasets.kodekloud.com   <span class="c"># 반드시 &lt;plural&gt;.&lt;group&gt;</span>
+<span class="k">spec</span>:
+  <span class="k">group</span>: datasets.kodekloud.com            <span class="c"># CR의 apiVersion 앞부분</span>
+  <span class="k">scope</span>: Namespaced                        <span class="c"># 필수. Namespaced 또는 Cluster</span>
+  <span class="k">names</span>:
+    <span class="k">kind</span>: Internal                         <span class="c"># CR의 kind</span>
+    <span class="k">plural</span>: internals                      <span class="c"># k get internals, URL 경로에 쓰임</span>
+    <span class="k">singular</span>: internal                     <span class="c"># k get internal</span>
+    <span class="k">shortNames</span>:
+    - int                                  <span class="c"># k get int</span>
+  <span class="k">versions</span>:
+  - <span class="k">name</span>: v1                               <span class="c"># CR의 apiVersion 뒷부분</span>
+    <span class="k">served</span>: true                           <span class="c"># 이 버전을 API로 제공</span>
+    <span class="k">storage</span>: true                          <span class="c"># etcd에 저장하는 버전 (여러 버전 중 하나만 true)</span>
+    <span class="k">schema</span>:
+      <span class="k">openAPIV3Schema</span>:                     <span class="c"># CR을 검증하는 규칙</span>
+        <span class="k">type</span>: object
+        <span class="k">properties</span>:
+          <span class="k">spec</span>:
+            <span class="k">type</span>: object
+            <span class="k">properties</span>:
+              <span class="k">internalLoad</span>:
+                <span class="k">type</span>: string
+              <span class="k">range</span>:
+                <span class="k">type</span>: integer
+              <span class="k">percentage</span>:
+                <span class="k">type</span>: string</code></pre></div>
+<p>이 CRD로 만드는 CR(<code>/root/custom.yaml</code>):</p>
+<div class="code" data-lang="yaml"><pre><code><span class="k">apiVersion</span>: datasets.kodekloud.com/v1   <span class="c"># &lt;group&gt;/&lt;version&gt;</span>
+<span class="k">kind</span>: Internal                          <span class="c"># names.kind</span>
+<span class="k">metadata</span>:
+  <span class="k">name</span>: internal-space
+  <span class="k">namespace</span>: default                    <span class="c"># scope가 Namespaced라서 네임스페이스가 있다</span>
+<span class="k">spec</span>:                                   <span class="c"># 스키마의 spec.properties에 정의한 필드를 쓴다</span>
+  <span class="k">internalLoad</span>: "high"
+  <span class="k">range</span>: 80                             <span class="c"># integer라서 따옴표 없이</span>
+  <span class="k">percentage</span>: "50"                      <span class="c"># string이라서 따옴표</span></code></pre></div>
+<ul>
+<li>CRD 이름(<code>metadata.name</code>)은 <strong>반드시 <code>&lt;plural&gt;.&lt;group&gt;</code></strong>이다. 다르게 쓰면 CRD 생성이 거부된다.</li>
+<li>CR의 <code>apiVersion</code>은 <code>&lt;group&gt;/&lt;version&gt;</code>, <code>kind</code>는 <code>names.kind</code>다.</li>
+<li>kubectl에서는 plural(<code>internals</code>), singular(<code>internal</code>), shortName(<code>int</code>) 어느 것으로도 조회된다.</li>
+<li>문제 파일의 CRD에 들어 있던 <code>metadata.namespace: default</code>는 의미가 없다. CRD는 cluster-scoped라서 이 값은 무시된다.</li>
+</ul>
+</section>
+
+<section class="concept" id="scope-namespaced-vs-cluster">
+<h3><code>scope</code>: Namespaced vs Cluster <span class="badge">12/08 추가</span></h3>
+<p>CRD를 만들 때 <code>spec.scope</code>에 둘 중 하나를 지정한다.</p>
+<div class="table-wrap"><table>
+<thead><tr><th><code>scope</code></th><th>CR이 생기는 곳</th><th>비슷한 기본 리소스</th></tr></thead>
+<tbody>
+<tr><td><code>Namespaced</code></td><td>특정 네임스페이스 안. <code>-n</code>으로 다룬다</td><td>Pod, Deployment</td></tr>
+<tr><td><code>Cluster</code></td><td>클러스터 전체에 하나의 범위로 존재</td><td>Node, PersistentVolume, Namespace</td></tr>
+</tbody>
+</table></div>
+<ul>
+<li>CRD 하나에 scope는 <strong>하나만</strong> 지정한다. 한 CRD가 두 범위를 동시에 가질 수는 없다.</li>
+<li class="warn">⚠️ <strong>CRD 객체 자체는 항상 cluster-scoped</strong>다. <code>scope</code>는 그 CRD로 만드는 <strong>CR</strong>의 범위를 정하는 필드다.</li>
+<li><code>apiextensions.k8s.io/v1</code>에서는 <code>scope</code>가 필수 필드다.</li>
+</ul>
+<div class="code" data-lang="bash"><pre><code>k api-resources --namespaced=true    <span class="c"># 네임스페이스 범위 리소스</span>
+k api-resources --namespaced=false   <span class="c"># 클러스터 범위 리소스 (customresourcedefinitions도 여기)</span>
+k get crd crontabs.stable.example.com -o jsonpath='{.spec.scope}'</code></pre></div>
+</section>
+
+<section class="concept" id="k-get-all에-cr이-안-나오는-이유">
+<h3><code>k get all</code>에 CR이 안 나오는 이유 <span class="badge">12/08 추가</span></h3>
+<p>이름과 달리 <code>k get all</code>은 모든 리소스를 보여 주지 않는다. <code>all</code>은 쿠버네티스의 <strong>카테고리(category)</strong> 이름이고, 주로 워크로드 관련 리소스만 들어 있다.</p>
+<div class="table-wrap"><table>
+<thead><tr><th><code>all</code>에 포함</th><th><code>all</code>에 미포함</th></tr></thead>
+<tbody>
+<tr><td>Pod, Service, Deployment, ReplicaSet, StatefulSet, DaemonSet, Job, CronJob, HPA 등</td><td>ConfigMap, Secret, PVC, Ingress, ServiceAccount, Role… <strong>그리고 CR</strong></td></tr>
+</tbody>
+</table></div>
+<p>ConfigMap을 하나 만들고 <code>k get all</code>을 해 보면 바로 확인된다. ConfigMap도 안 나온다. CR은 이름으로 직접 조회한다.</p>
+<div class="code" data-lang="bash"><pre><code>k get int -A                    <span class="c"># shortName</span>
+k get internals -n default      <span class="c"># plural</span>
+k get internal internal-space   <span class="c"># singular + 객체 이름</span></code></pre></div>
+<p>CRD의 <code>names</code>에 <code>categories</code>를 넣으면 그 카테고리에 끼울 수 있다.</p>
+<div class="code" data-lang="yaml"><pre><code><span class="k">names</span>:
+  <span class="k">plural</span>: internals
+  <span class="k">singular</span>: internal
+  <span class="k">kind</span>: Internal
+  <span class="k">shortNames</span>:
+  - int
+  <span class="k">categories</span>:
+  - all   <span class="c"># 이걸 넣으면 k get all 결과에 같이 나옴</span></code></pre></div>
+<ul>
+<li>문제 요구사항에 없으면 굳이 넣지 않는다. 시험에서는 <code>k get &lt;종류&gt;</code>로 직접 확인하는 습관을 들인다.</li>
+</ul>
+</section>
+</section>
+
+<section class="part labs" id="labs">
+<h2>🧪 랩 오답</h2>
+<article class="lab" id="crd-crd는-namespaced와-cluster-scoped-중-하나로-정의할-수-있다">
+<h3><span class="tag">CRD</span> CRD는 namespaced와 cluster-scoped 중 하나로 정의할 수 있다? <span class="badge">12/08 추가</span></h3>
+<ul>
+<li class="situation"><strong>상황</strong>: "CRD로 정의하는 커스텀 리소스는 namespaced나 cluster-scoped 중 하나일 수 있다"가 참인지 거짓인지 고르는 문제.</li>
+<li class="answer"><strong>정답</strong>: <strong>참(True)</strong> ✅</li>
+<li class="why"><strong>왜</strong>: CRD의 <code>spec.scope</code>에 <code>Namespaced</code>나 <code>Cluster</code> 중 하나를 지정한다. 문장의 "either ~ or"는 "CRD마다 둘 중 하나를 고른다"는 뜻이고, 한 CRD가 두 범위를 동시에 가질 수는 없다.</li>
+<li class="next"><strong>다음엔</strong>: scope 문제가 나오면 <strong>CRD 객체</strong>(항상 cluster-scoped)를 묻는지, 그 CRD로 만드는 <strong>CR</strong>(scope를 따름)을 묻는지부터 구분한다 → <a href="#scope-namespaced-vs-cluster">scope</a></li>
+</ul>
+</article>
+
+<article class="lab" id="crd-internalsdatasetskodekloudcom-crd-완성하고-cr-만들기">
+<h3><span class="tag">CRD</span> <code>internals.datasets.kodekloud.com</code> CRD 완성하고 CR 만들기 <span class="badge">12/08 추가</span></h3>
+<ul>
+<li class="situation"><p><strong>상황</strong>: CRD 랩 6문제 중 3번. 반쯤 써 둔 <code>crd.yaml</code>을 완성해 namespaced CRD <code>internals.datasets.kodekloud.com</code>을 만들고, 준비된 <code>/root/custom.yaml</code>로 CR <code>internal-space</code>를 만드는 문제. 요구사항:</p>
+<ul>
+<li>그룹 <code>datasets.kodekloud.com</code>, scope <code>Namespaced</code></li>
+<li>버전 <code>v1</code>, <code>served: true</code>, <code>storage: true</code></li>
+<li>이름은 파일에 이미 있음: kind <code>Internal</code>, plural <code>internals</code>, singular <code>internal</code>, shortName <code>int</code></li>
+<li><code>spec</code> 아래 스키마 필드 3개: <code>internalLoad</code>(string), <code>range</code>(integer), <code>percentage</code>(string)</li>
+</ul></li>
+<li class="answer"><p><strong>정답</strong>: 위 <a href="#crd-yaml-구조">CRD YAML 구조</a>의 YAML이 완성본이다. CRD를 먼저 apply하고, 그다음 CR을 apply한다.</p>
+<div class="code" data-lang="bash"><pre><code>k apply -f crd.yaml            <span class="c"># 1. 종류 등록 (먼저)</span>
+k get crd internals.datasets.kodekloud.com
+
+k apply -f /root/custom.yaml   <span class="c"># 2. 객체 생성 (나중)</span>
+k get int -n default
+k get internal internal-space -o yaml</code></pre></div></li>
+<li class="why"><p><strong>그래서 뭐가 만들어지나</strong>: etcd에 저장되는 API 객체 두 개뿐이다.</p>
+<ol>
+<li><code>crd.yaml</code> → CRD 객체: <code>Internal</code>이라는 <strong>종류</strong>가 API 서버에 등록된다. 이 시점에는 <code>Internal</code> 객체가 하나도 없다.</li>
+<li><code>custom.yaml</code> → CR 객체 <code>internal-space</code>: 스키마 검증을 통과해 저장된다. 이 객체를 보고 움직이는 컨트롤러가 없으니 Pod 같은 건 생기지 않는다.</li>
+</ol></li>
+<li class="next"><p><strong>다음엔</strong>:</p>
+<ul>
+<li>순서를 지킨다. CRD 없이 CR부터 apply하면 <code>no matches for kind "Internal"</code> 에러.</li>
+<li>CRD에 남아 있던 <code>metadata.namespace: default</code>는 신경 쓰지 않는다. CRD는 cluster-scoped라 무시된다.</li>
+<li>만든 CR이 <code>k get all -A</code>에 안 나오는 건 정상이다 → <a href="#k-get-all에-cr이-안-나오는-이유">k get all에 CR이 안 나오는 이유</a></li>
+</ul></li>
+</ul>
+</article>
+
+<article class="lab" id="crd-collectorsmonitoringcontroller의-spec-필드는">
+<h3><span class="tag">CRD</span> <code>collectors.monitoring.controller</code>의 spec 필드는? <span class="badge">12/08 추가</span></h3>
+<ul>
+<li class="situation"><p><strong>상황</strong>: CRD <code>collectors.monitoring.controller</code>의 스키마에서 <code>spec</code> 아래에 정의된 필드를 고르는 객관식 문제. 이 CRD로 <code>Collector</code> CR을 만들 때 <code>spec:</code>에 어떤 필드를 쓸 수 있는지 찾으라는 뜻이다.</p></li>
+<li class="answer"><p><strong>정답</strong>: <strong><code>image</code>, <code>name</code>, <code>replicas</code></strong> (3번) ✅</p></li>
+<li class="why"><p><strong>왜</strong>: <code>k describe crd</code> 출력에서 <code>Schema</code> 부분만 보면 된다.</p>
+<div class="code"><pre><code>Schema:
+  openAPIV3Schema:
+    Properties:
+      Spec:           <span class="n">← spec 필드</span>
+        Properties:   <span class="n">← spec 안의 필드 목록</span>
+          Image:     Type: string
+          Name:      Type: string
+          Replicas:  Type: integer
+        Type: object
+    Type: object</code></pre></div>
+<p><code>describe</code>는 키 이름의 <strong>첫 글자를 대문자로</strong> 바꿔서 보여 준다. 실제 CRD YAML로는 이렇다. 앞 문제의 <code>Internal</code> CRD와 구조가 같고, <code>spec.properties</code> 아래 필드만 다르다.</p>
+<div class="code" data-lang="yaml"><pre><code><span class="k">schema</span>:
+  <span class="k">openAPIV3Schema</span>:
+    <span class="k">type</span>: object
+    <span class="k">properties</span>:
+      <span class="k">spec</span>:
+        <span class="k">type</span>: object
+        <span class="k">properties</span>:
+          <span class="k">image</span>:
+            <span class="k">type</span>: string
+          <span class="k">name</span>:
+            <span class="k">type</span>: string
+          <span class="k">replicas</span>:
+            <span class="k">type</span>: integer</code></pre></div>
+<p>그래서 이 CRD로 만드는 CR은 이런 모양이 된다.</p>
+<div class="code" data-lang="yaml"><pre><code><span class="k">apiVersion</span>: monitoring.controller/v1
+<span class="k">kind</span>: Collector
+<span class="k">metadata</span>:
+  <span class="k">name</span>: my-collector
+<span class="k">spec</span>:
+  <span class="k">image</span>: nginx
+  <span class="k">name</span>: test
+  <span class="k">replicas</span>: 3</code></pre></div></li>
+<li><p class="warn">⚠️ 다른 보기에 섞여 있던 <code>graph</code>, <code>range</code>, <code>monitor</code>, <code>level</code>, <code>version</code>은 스키마 어디에도 없다. 특히 <code>version</code>은 describe의 <code>Versions: Name: v1</code>과 헷갈리게 하려는 함정이다. 그건 CRD의 API 버전 정보이지 spec 필드가 아니다.</p></li>
+<li class="next"><p><strong>다음엔</strong>: describe는 길고 키가 대문자로 바뀌어 헷갈리니 이렇게 본다.</p>
+<div class="code" data-lang="bash"><pre><code><span class="c"># spec 필드를 바로 나열 (이런 문제에서 가장 빠름)</span>
+k explain collectors.spec
+
+<span class="c"># 원본 YAML 그대로 (소문자 필드명)</span>
+k get crd collectors.monitoring.controller -o yaml</code></pre></div>
+<p><code>k explain</code>은 <a href="01-kubectl.html#kubectl-describe-vs-kubectl-explain">01. describe vs explain</a>에서 본 그 명령이다. 스키마가 있는 CRD라면 CR에도 쓸 수 있다.</p></li>
+</ul>
+</article>
+</section>
+
+<nav class="pager">
+<a class="prev" href="13-api-versions.html"><span>← 이전</span>13. API 버전 · alpha API 켜기</a>
+<a class="next" href="../index.html"><span>다음 →</span>목차로</a>
+</nav>
+</main>
+</div>
+</body>
+</html>
