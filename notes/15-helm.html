@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>15. Helm · CKAD 오답노트</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/app.js" defer></script>
+</head>
+<body class="note-page">
+<header class="topbar">
+<a class="brand" href="../index.html">CKAD 오답노트</a>
+<span class="crumb">15. Helm</span>
+<button type="button" class="quiz-toggle" aria-pressed="false" title="오답의 정답과 이유를 흐리게 가린다">정답 가리기</button>
+</header>
+<div class="layout">
+<nav class="toc" aria-label="이 페이지 목차">
+<details open>
+<summary>이 페이지</summary>
+<ol>
+<li><a href="#concepts">개념</a>
+<ol>
+<li><a href="#helm-한-줄-정의">Helm 한 줄 정의 <span class="dot" title="12/11 추가"></span></a></li>
+<li><a href="#전체-흐름과-명령어">전체 흐름과 명령어 <span class="dot" title="12/11 추가"></span></a></li>
+<li><a href="#helm-repo-add는-무엇을-하나">helm repo add는 무엇을 하나 <span class="dot" title="12/11 추가"></span></a></li>
+</ol>
+</li>
+<li><a href="#labs">🧪 랩 오답</a>
+<ol>
+<li><a href="#helm-set으로-값-바꿔-설치하기"><span class="tag">Helm</span> --set으로 값 바꿔 설치하기 <span class="dot" title="12/11 추가"></span></a></li>
+<li><a href="#helm-설치-중-터미널이-끊김"><span class="tag">Helm</span> Helm 설치 중 터미널이 끊김 <span class="dot" title="12/11 추가"></span></a></li>
+</ol>
+</li>
+</ol>
+</details>
+</nav>
+<main class="content">
+<header class="page-head">
+<p class="eyebrow">NOTE 15</p>
+<h1>Helm</h1>
+<p class="tldr"><span class="label">한 줄 요약</span>Helm은 쿠버네티스용 <strong>패키지 관리자</strong>다(brew, apt, Maven). 차트(템플릿 묶음)의 빈칸을 values로 채워 YAML을 만들고, 설치 한 번이 <strong>release</strong> 하나가 된다.</p>
+</header>
+
+<section class="part concepts" id="concepts">
+<h2>개념</h2>
+<section class="concept" id="helm-한-줄-정의">
+<h3>Helm 한 줄 정의 <span class="badge">12/11 추가</span></h3>
+<div class="code"><pre><code>brew install mysql              <span class="n">← 맥에 MySQL 설치</span>
+helm install db bitnami/mysql   <span class="n">← 쿠버네티스에 MySQL 설치 (Deployment, Service, Secret, PVC… 한 번에)</span></code></pre></div>
+<div class="table-wrap"><table>
+<thead><tr><th>개념</th><th>의미</th><th>Maven으로 비유</th></tr></thead>
+<tbody>
+<tr><td>Chart</td><td>앱 설치에 필요한 YAML 템플릿 묶음 (패키지)</td><td>artifact (jar)</td></tr>
+<tr><td>Repository</td><td>차트를 모아 둔 저장소 (URL)</td><td>Maven Central, 사내 Nexus</td></tr>
+<tr><td>Release</td><td>차트를 내 클러스터에 <strong>설치한 인스턴스 하나</strong></td><td>실제로 배포된 서버 한 대</td></tr>
+<tr><td>Values</td><td>차트의 설정값 (이미지 태그, replicas, 포트 등)</td><td><code>application.yml</code></td></tr>
+</tbody>
+</table></div>
+<div class="code" data-lang="bash"><pre><code>wordpress/
+├── Chart.yaml          <span class="c"># 이름, 버전 등 메타정보</span>
+├── values.yaml         <span class="c"># 기본 설정값 (replicaCount: 1, image.tag: ...)</span>
+└── templates/          <span class="c"># 빈칸이 뚫린 YAML들</span>
+    ├── deployment.yaml <span class="c">#   replicas: {{ .Values.replicaCount }}</span>
+    ├── service.yaml
+    └── secret.yaml</code></pre></div>
+<ul>
+<li>Helm은 templates의 빈칸을 values로 채워 완성된 YAML을 만들고 클러스터에 적용한다.</li>
+<li>같은 차트로 여러 번 설치할 수 있다. <code>order-db</code>, <code>user-db</code>처럼 release 이름만 다르게.</li>
+<li>release마다 <strong>revision</strong>이 쌓여서 <code>helm rollback</code>으로 되돌릴 수 있다.</li>
+</ul>
+</section>
+
+<section class="concept" id="전체-흐름과-명령어">
+<h3>전체 흐름과 명령어 <span class="badge">12/11 추가</span></h3>
+<div class="code" data-lang="bash"><pre><code>helm repo add bitnami https://charts.bitnami.com/bitnami   <span class="c"># 저장소 등록</span>
+helm repo update                                           <span class="c"># 목록 갱신 (apt update)</span>
+helm search repo mysql                                     <span class="c"># 차트 찾기</span>
+helm show values bitnami/mysql                             <span class="c"># 설정 확인</span>
+helm install order-db bitnami/mysql --set auth.rootPassword=secret
+helm upgrade order-db bitnami/mysql --set primary.persistence.size=20Gi
+helm rollback order-db 1
+helm uninstall order-db</code></pre></div>
+<div class="table-wrap"><table>
+<thead><tr><th>명령</th><th>어디서 찾나</th><th>repo add 필요?</th></tr></thead>
+<tbody>
+<tr><td><code>helm search hub wordpress</code></td><td>Artifact Hub (공개 차트 검색 사이트)</td><td>❌</td></tr>
+<tr><td><code>helm search repo wordpress</code></td><td>내가 repo add 한 저장소들 안에서만</td><td>✅</td></tr>
+</tbody>
+</table></div>
+<ul>
+<li><code>CHART VERSION</code>은 차트(포장)의 버전, <code>APP VERSION</code>은 안에 든 앱의 버전이다.</li>
+<li><code>helm search repo wordpress --versions</code>로 모든 버전을 본다.</li>
+</ul>
+</section>
+
+<section class="concept" id="helm-repo-add는-무엇을-하나">
+<h3><code>helm repo add</code>는 무엇을 하나 <span class="badge">12/11 추가</span></h3>
+<p><code>repo add</code>는 "이 주소를 bitnami라는 이름으로 기억해 둬"라는 뜻이다. <strong>차트를 내려받지 않는다.</strong> 주소가 로컬에 등록되면 <code>bitnami/mysql</code>처럼 <strong>별명/차트이름</strong>으로 부를 수 있다.</p>
+<p><code>helm install</code> 때 차트(tgz)를 받아 values로 YAML을 렌더링하고, 그 결과를 API 서버로 보내 리소스를 만든다.</p>
+<div class="code" data-lang="bash"><pre><code>helm repo list            <span class="c"># 등록된 저장소 목록</span>
+helm repo remove bitnami</code></pre></div>
+</section>
+</section>
+
+<section class="part labs" id="labs">
+<h2>🧪 랩 오답</h2>
+<article class="lab" id="helm-set으로-값-바꿔-설치하기">
+<h3><span class="tag">Helm</span> <code>--set</code>으로 값 바꿔 설치하기 <span class="badge">12/11 추가</span></h3>
+<ul>
+<li class="situation"><strong>상황</strong>: apache 차트를 release <code>mywebapp</code>으로, replicas 2개, NodePort 30080으로 설치하는 문제.</li>
+<li class="mine"><strong>내 답</strong>: <code>helm install mywebapp bitnami/apache --set nodeport=30080,replicaCount=2</code> ❌</li>
+<li class="answer"><p><strong>정답</strong>:</p>
+<div class="code" data-lang="bash"><pre><code>helm install mywebapp . \
+  --set replicaCount=2 \
+  --set service.type=NodePort \
+  --set service.nodePorts.http=30080</code></pre></div></li>
+<li class="why"><strong>왜</strong>: <code>--set</code>의 키는 차트의 <code>values.yaml</code> 구조 그대로 써야 한다. <code>nodeport</code> 같은 키는 없어서 무시된다. 서비스 타입도 따로 NodePort로 바꿔야 한다.</li>
+<li class="next"><strong>다음엔</strong>: 먼저 <code>helm show values &lt;차트&gt;</code>(또는 <code>values.yaml</code>)에서 정확한 키 경로를 찾고 <code>--set</code>을 쓴다.</li>
+</ul>
+</article>
+
+<article class="lab" id="helm-설치-중-터미널이-끊김">
+<h3><span class="tag">Helm</span> Helm 설치 중 터미널이 끊김 <span class="badge">12/11 추가</span></h3>
+<ul>
+<li class="situation"><strong>상황</strong>: 공식 문서의 apt 설치 스크립트를 복사해 실행했더니 <code>logout</code>이 찍히고 "Press Enter to Reconnect"가 떴다.</li>
+<li class="why"><strong>왜</strong>:
+<ol>
+<li>앞의 변수·키 다운로드 줄을 건너뛰고 <code>if</code> 블록만 실행해 비교가 무조건 실패했다.</li>
+<li>줄바꿈 <code>\</code> 뒤에 공백이 붙어 복사돼 명령이 깨졌다(<code>unexpected EOF</code>).</li>
+<li>검사 실패로 <code>exit 1</code>이 실행됐다. 대화형 셸에서 <code>exit</code>은 <strong>내 셸 자체를 종료</strong>한다.</li>
+</ol></li>
+<li class="next"><strong>다음엔</strong>: 스크립트는 처음부터 순서대로 붙여 넣는다. 정리할 때는 <code>helm template my-apache /root/apache | kubectl delete -f -</code>처럼 렌더링 결과로 지울 수도 있다.</li>
+</ul>
+</article>
+</section>
+
+<nav class="pager">
+<a class="prev" href="14-crd.html"><span>← 이전</span>14. CRD · 커스텀 리소스</a>
+<a class="next" href="../index.html"><span>다음 →</span>목차로</a>
+</nav>
+</main>
+</div>
+</body>
+</html>
