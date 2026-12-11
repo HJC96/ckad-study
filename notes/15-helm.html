@@ -21,14 +21,22 @@
 <li><a href="#concepts">개념</a>
 <ol>
 <li><a href="#helm-한-줄-정의">Helm 한 줄 정의 <span class="dot" title="12/11 추가"></span></a></li>
+<li><a href="#차트란-직접-쓴-yaml-폴더를-재사용하게-다듬은-것">차트란: 직접 쓴 YAML 폴더를 재사용하게 다듬은 것 <span class="dot" title="12/11 추가"></span></a></li>
+<li><a href="#chart-version-vs-app-version">chart version vs app version <span class="dot" title="12/11 추가"></span></a></li>
 <li><a href="#전체-흐름과-명령어">전체 흐름과 명령어 <span class="dot" title="12/11 추가"></span></a></li>
 <li><a href="#helm-repo-add는-무엇을-하나">helm repo add는 무엇을 하나 <span class="dot" title="12/11 추가"></span></a></li>
+<li><a href="#무엇을-받아-오나-이미지는-helm이-받지-않는다">무엇을 받아 오나: 이미지는 Helm이 받지 않는다 <span class="dot" title="12/11 추가"></span></a></li>
+<li><a href="#helm-pull-vs-template-vs-install">helm pull vs template vs install <span class="dot" title="12/11 추가"></span></a></li>
+<li><a href="#pull만-한-차트를-kubectl로-한꺼번에-적용하기">pull만 한 차트를 kubectl로 한꺼번에 적용하기 <span class="dot" title="12/11 추가"></span></a></li>
+<li><a href="#helm은-어디서-실행되나">Helm은 어디서 실행되나 <span class="dot" title="12/11 추가"></span></a></li>
 </ol>
 </li>
 <li><a href="#labs">🧪 랩 오답</a>
 <ol>
-<li><a href="#helm-set으로-값-바꿔-설치하기"><span class="tag">Helm</span> --set으로 값 바꿔 설치하기 <span class="dot" title="12/11 추가"></span></a></li>
-<li><a href="#helm-설치-중-터미널이-끊김"><span class="tag">Helm</span> Helm 설치 중 터미널이 끊김 <span class="dot" title="12/11 추가"></span></a></li>
+<li><a href="#helm-설치-스크립트를-붙여-넣었더니-터미널이-끊겼다"><span class="tag">Helm</span> 설치 스크립트를 붙여 넣었더니 터미널이 끊겼다 <span class="dot" title="12/11 추가"></span></a></li>
+<li><a href="#helm-내-이해-점검-repo-add에서-install까지"><span class="tag">Helm</span> 내 이해 점검: repo add에서 install까지 <span class="dot" title="12/11 추가"></span></a></li>
+<li><a href="#helm-bitnamiapache-1011을-받아-root에-풀기"><span class="tag">Helm</span> bitnami/apache 10.1.1을 받아 /root에 풀기 <span class="dot" title="12/11 추가"></span></a></li>
+<li><a href="#helm-set으로-mywebapp-설치하기"><span class="tag">Helm</span> --set으로 mywebapp 설치하기 <span class="dot" title="12/11 추가"></span></a></li>
 </ol>
 </li>
 </ol>
@@ -38,13 +46,14 @@
 <header class="page-head">
 <p class="eyebrow">NOTE 15</p>
 <h1>Helm</h1>
-<p class="tldr"><span class="label">한 줄 요약</span>Helm은 쿠버네티스용 <strong>패키지 관리자</strong>다(brew, apt, Maven). 차트(템플릿 묶음)의 빈칸을 values로 채워 YAML을 만들고, 설치 한 번이 <strong>release</strong> 하나가 된다.</p>
+<p class="tldr"><span class="label">한 줄 요약</span>Helm은 쿠버네티스용 <strong>패키지 관리자</strong>다. 차트(빈칸 뚫린 YAML 묶음 + 기본값)의 빈칸을 values로 채워 완성된 YAML을 API 서버로 보내는 데까지가 Helm의 일이고, 설치 한 번이 <strong>release</strong> 하나로 클러스터에 기록된다. 이미지는 Helm이 아니라 Pod가 뜨는 <strong>worker 노드가 직접</strong> 받는다.</p>
 </header>
 
 <section class="part concepts" id="concepts">
 <h2>개념</h2>
 <section class="concept" id="helm-한-줄-정의">
 <h3>Helm 한 줄 정의 <span class="badge">12/11 추가</span></h3>
+<p><strong>쿠버네티스용 패키지 관리자</strong>다. 맥의 <code>brew</code>, 우분투의 <code>apt</code>, Java의 Maven과 같은 역할이다.</p>
 <div class="code"><pre><code>brew install mysql              <span class="n">← 맥에 MySQL 설치</span>
 helm install db bitnami/mysql   <span class="n">← 쿠버네티스에 MySQL 설치 (Deployment, Service, Secret, PVC… 한 번에)</span></code></pre></div>
 <div class="table-wrap"><table>
@@ -56,80 +65,427 @@ helm install db bitnami/mysql   <span class="n">← 쿠버네티스에 MySQL 설
 <tr><td>Values</td><td>차트의 설정값 (이미지 태그, replicas, 포트 등)</td><td><code>application.yml</code></td></tr>
 </tbody>
 </table></div>
-<div class="code" data-lang="bash"><pre><code>wordpress/
-├── Chart.yaml          <span class="c"># 이름, 버전 등 메타정보</span>
-├── values.yaml         <span class="c"># 기본 설정값 (replicaCount: 1, image.tag: ...)</span>
-└── templates/          <span class="c"># 빈칸이 뚫린 YAML들</span>
-    ├── deployment.yaml <span class="c">#   replicas: {{ .Values.replicaCount }}</span>
-    ├── service.yaml
-    └── secret.yaml</code></pre></div>
+<p>같은 차트로 여러 번 설치할 수 있다. 설치할 때 붙인 이름이 release 이름이다.</p>
+<div class="code"><pre><code>chart: bitnami/mysql ──install──▶ release "order-db"   (주문 서비스용)
+                     ──install──▶ release "user-db"    (회원 서비스용)</code></pre></div>
 <ul>
-<li>Helm은 templates의 빈칸을 values로 채워 완성된 YAML을 만들고 클러스터에 적용한다.</li>
-<li>같은 차트로 여러 번 설치할 수 있다. <code>order-db</code>, <code>user-db</code>처럼 release 이름만 다르게.</li>
-<li>release마다 <strong>revision</strong>이 쌓여서 <code>helm rollback</code>으로 되돌릴 수 있다.</li>
+<li>release마다 <strong>revision(버전 기록)</strong>이 쌓인다. 그래서 <code>helm rollback</code>으로 이전 상태로 되돌릴 수 있다.</li>
+<li>release 기록은 내 PC가 아니라 <strong>클러스터의 Secret</strong>에 저장된다.</li>
+<li class="tip">💡 그 Secret은 <code>sh.helm.release.v1.&lt;release&gt;.v&lt;revision&gt;</code> 이름으로 생긴다. <code>k get secret -l owner=helm</code>으로 볼 수 있다.</li>
+</ul>
+</section>
+
+<section class="concept" id="차트란-직접-쓴-yaml-폴더를-재사용하게-다듬은-것">
+<h3>차트란: 직접 쓴 YAML 폴더를 재사용하게 다듬은 것 <span class="badge">12/11 추가</span></h3>
+<p>이미 아는 것(직접 쓴 YAML)에서 출발하면 쉽다. order 앱을 띄우려고 YAML 세 개를 직접 썼다고 하자.</p>
+<div class="code"><pre><code>order-app/
+├── deployment.yaml   (image: order-api:1.0, replicas: 2)
+├── service.yaml      (port: 80 → 8080)
+└── configmap.yaml    (DB_HOST: dev-mysql)</code></pre></div>
+<div class="code" data-lang="bash"><pre><code>kubectl apply -f order-app/</code></pre></div>
+<p>이 폴더가 이미 <strong>차트의 원형</strong>이다. 앱 하나를 띄우는 YAML 묶음이니까. 문제는 운영 환경에도 올려야 할 때다. 운영에서는 몇 가지 값이 다르다.</p>
+<div class="table-wrap"><table>
+<thead><tr><th></th><th>개발</th><th>운영</th></tr></thead>
+<tbody>
+<tr><td>replicas</td><td>2</td><td>10</td></tr>
+<tr><td>DB_HOST</td><td>dev-mysql</td><td>prod-mysql</td></tr>
+</tbody>
+</table></div>
+<p>폴더를 복사해 <code>order-app-dev/</code>, <code>order-app-prod/</code>를 만들면 나중에 YAML 구조를 고칠 때 두 군데를 다 고쳐야 한다. 환경이 5개면 5군데다. 그래서 <strong>다른 부분만 빈칸으로 뚫고</strong>, 빈칸에 넣을 값은 따로 파일로 둔다.</p>
+<div class="code" data-lang="yaml"><pre><code><span class="c"># templates/deployment.yaml</span>
+<span class="k">replicas</span>: {{ .Values.replicas }}   <span class="c"># ← 빈칸</span>
+---
+<span class="c"># templates/configmap.yaml</span>
+<span class="k">DB_HOST</span>: {{ .Values.dbHost }}      <span class="c"># ← 빈칸</span></code></pre></div>
+<div class="code" data-lang="yaml"><pre><code><span class="c"># values.yaml (기본값 = 개발)</span>
+<span class="k">replicas</span>: 2
+<span class="k">dbHost</span>: dev-mysql</code></pre></div>
+<p>운영에 올릴 때는 값만 바꾼다.</p>
+<div class="code" data-lang="bash"><pre><code>helm install order ./order-app                                       <span class="c"># 개발</span>
+helm install order ./order-app --set replicas=10,dbHost=prod-mysql   <span class="c"># 운영</span></code></pre></div>
+<p>이렇게 <strong>빈칸 뚫린 YAML 묶음 + 기본값</strong>으로 정리한 폴더가 차트다. 새로운 개념이라기보다 내가 쓰던 YAML 폴더를 재사용할 수 있게 다듬은 것이고, Helm이 알아보도록 <code>Chart.yaml</code>(이름표)이 하나 붙을 뿐이다.</p>
+<div class="code"><pre><code>order-app/        <span class="n">← 이게 차트</span>
+├── Chart.yaml    <span class="n">← 이름표 (이름, 버전)</span>
+├── values.yaml   <span class="n">← 기본값</span>
+└── templates/    <span class="n">← 아까 그 YAML들 (빈칸 뚫린 버전)</span></code></pre></div>
+<p><code>bitnami/mysql</code>도 똑같다. 누군가 MySQL용으로 이런 폴더를 잘 만들어서 공개해 둔 것이다. 직접 만들거나, Artifact Hub에서 남이 만든 차트를 찾아 쓴다. WordPress 차트라면 이렇게 들어 있다.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>파일</th><th>들어 있는 것</th><th>WordPress 차트의 예</th></tr></thead>
+<tbody>
+<tr><td><code>templates/</code></td><td>구성 요소마다 YAML 하나 (빈칸 뚫림)</td><td><code>deployment.yaml</code>, <code>secret.yaml</code>, <code>pv.yaml</code>, <code>pvc.yaml</code>, <code>service.yaml</code></td></tr>
+<tr><td><code>values.yaml</code></td><td>템플릿 빈칸에 넣을 값</td><td>image, storage, password(인코딩된 값)</td></tr>
+<tr><td><code>Chart.yaml</code></td><td>차트 자체에 대한 정보</td><td>이름·버전, 설명·키워드, 관리자(maintainers)</td></tr>
+</tbody>
+</table></div>
+<p>Helm은 <strong>templates의 빈칸을 values로 채워서</strong> 완성된 YAML을 만들고 클러스터에 적용한다.</p>
+</section>
+
+<section class="concept" id="chart-version-vs-app-version">
+<h3>chart version vs app version <span class="badge">12/11 추가</span></h3>
+<p>chart version은 <strong>차트(폴더) 자체의 버전</strong>이다. 안에 든 앱의 버전과는 별개다.</p>
+<div class="code" data-lang="yaml"><pre><code><span class="c"># Chart.yaml</span>
+<span class="k">name</span>: order-app
+<span class="k">version</span>: 1.3.0        <span class="c"># chart version: 이 YAML 묶음의 버전</span>
+<span class="k">appVersion</span>: "2.5.0"   <span class="c"># app version: 안에서 실행하는 order-api 이미지의 버전</span></code></pre></div>
+<p>둘을 나누는 건 따로 바뀌기 때문이다.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>일어난 일</th><th>chart version</th><th>app version</th></tr></thead>
+<tbody>
+<tr><td>order-api 코드를 고쳐서 새 이미지 2.6.0 배포</td><td>1.3.0 → <strong>1.3.1</strong></td><td>2.5.0 → <strong>2.6.0</strong></td></tr>
+<tr><td>앱은 그대로인데 Ingress YAML을 템플릿에 추가</td><td>1.3.1 → <strong>1.4.0</strong></td><td>2.6.0 (그대로)</td></tr>
+<tr><td>앱은 그대로인데 values에 메모리 설정 항목 추가</td><td>1.4.0 → <strong>1.5.0</strong></td><td>2.6.0 (그대로)</td></tr>
+</tbody>
+</table></div>
+<ul>
+<li>포장(YAML 묶음)이 바뀌면 chart version이, 내용물(앱)이 바뀌면 app version이 올라간다. 포장이 바뀌어도 내용물은 그대로일 수 있으니 번호를 따로 둔다.</li>
+<li><code>helm search repo</code> 결과의 <code>CHART VERSION</code>, <code>APP VERSION</code> 열이 이 둘이다. <code>helm pull</code>·<code>helm install</code>의 <code>--version</code>으로 고르는 것은 <strong>chart version</strong>이다.</li>
 </ul>
 </section>
 
 <section class="concept" id="전체-흐름과-명령어">
 <h3>전체 흐름과 명령어 <span class="badge">12/11 추가</span></h3>
 <div class="code" data-lang="bash"><pre><code>helm repo add bitnami https://charts.bitnami.com/bitnami   <span class="c"># 저장소 등록</span>
-helm repo update                                           <span class="c"># 목록 갱신 (apt update)</span>
+helm repo update                                           <span class="c"># 목록 갱신 (apt update와 같다)</span>
 helm search repo mysql                                     <span class="c"># 차트 찾기</span>
-helm show values bitnami/mysql                             <span class="c"># 설정 확인</span>
+helm show values bitnami/mysql                             <span class="c"># 바꿀 수 있는 설정 확인</span>
 helm install order-db bitnami/mysql --set auth.rootPassword=secret
 helm upgrade order-db bitnami/mysql --set primary.persistence.size=20Gi
-helm rollback order-db 1
+helm rollback order-db 1                                   <span class="c"># revision 1로 되돌리기</span>
 helm uninstall order-db</code></pre></div>
+<p><code>helm repo add bitnami &lt;주소&gt;</code>에서 <code>bitnami</code>는 내가 붙이는 별명이다. 등록한 뒤에는 <code>bitnami/mysql</code>처럼 <strong>별명/차트이름</strong>으로 부른다.</p>
+<div class="code" data-lang="bash"><pre><code>helm repo list     <span class="c"># 등록된 저장소 목록</span>
+helm repo update   <span class="c"># 각 저장소의 최신 차트 목록을 다시 받음</span>
+helm repo remove bitnami</code></pre></div>
+<p>차트를 찾는 search는 두 종류다.</p>
 <div class="table-wrap"><table>
 <thead><tr><th>명령</th><th>어디서 찾나</th><th>repo add 필요?</th></tr></thead>
 <tbody>
-<tr><td><code>helm search hub wordpress</code></td><td>Artifact Hub (공개 차트 검색 사이트)</td><td>❌</td></tr>
+<tr><td><code>helm search hub wordpress</code></td><td>Artifact Hub (전 세계 공개 차트 검색 사이트)</td><td>❌</td></tr>
 <tr><td><code>helm search repo wordpress</code></td><td>내가 repo add 한 저장소들 안에서만</td><td>✅</td></tr>
 </tbody>
 </table></div>
-<ul>
-<li><code>CHART VERSION</code>은 차트(포장)의 버전, <code>APP VERSION</code>은 안에 든 앱의 버전이다.</li>
-<li><code>helm search repo wordpress --versions</code>로 모든 버전을 본다.</li>
-</ul>
+<div class="code" data-lang="bash"><pre><code>helm search hub wordpress               <span class="c"># 어디에 어떤 차트가 있는지 탐색</span>
+helm search repo wordpress              <span class="c"># 등록한 저장소에서 찾기 → 설치할 이름 확인</span>
+<span class="c"># NAME                 CHART VERSION   APP VERSION</span>
+<span class="c"># bitnami/wordpress    24.x.x          6.x.x</span>
+helm search repo wordpress --versions   <span class="c"># 모든 버전 목록</span></code></pre></div>
 </section>
 
 <section class="concept" id="helm-repo-add는-무엇을-하나">
 <h3><code>helm repo add</code>는 무엇을 하나 <span class="badge">12/11 추가</span></h3>
-<p><code>repo add</code>는 "이 주소를 bitnami라는 이름으로 기억해 둬"라는 뜻이다. <strong>차트를 내려받지 않는다.</strong> 주소가 로컬에 등록되면 <code>bitnami/mysql</code>처럼 <strong>별명/차트이름</strong>으로 부를 수 있다.</p>
-<p><code>helm install</code> 때 차트(tgz)를 받아 values로 YAML을 렌더링하고, 그 결과를 API 서버로 보내 리소스를 만든다.</p>
-<div class="code" data-lang="bash"><pre><code>helm repo list            <span class="c"># 등록된 저장소 목록</span>
-helm repo remove bitnami</code></pre></div>
+<p>"저장소 등록"이라고 해서 쿠버네티스 클러스터에 뭔가를 등록하는 게 아니다. <strong>클러스터와는 관계없다.</strong></p>
+<ul>
+<li><strong>저장소</strong>는 인터넷 어딘가에 있는 <strong>웹 서버</strong>다. 차트 파일과 차트 목록표(<code>index.yaml</code>)를 올려 둔 곳.</li>
+<li><code>helm repo add</code>는 그 주소를 <strong>helm을 실행한 컴퓨터의 helm 설정 파일</strong>에 적고, 그 순간의 목록표를 받아 캐시에 둔다. 브라우저 즐겨찾기 추가와 비슷하다. 차트 파일(tgz)은 아직 받지 않는다.</li>
+</ul>
+<div class="code"><pre><code>[인터넷]   https://charts.bitnami.com/bitnami   <span class="n">← 저장소 (차트 파일 보관 서버)</span>
+             ├── index.yaml          (차트 목록)
+             ├── mysql-12.0.0.tgz    (차트 파일)
+             └── wordpress-24.x.tgz
+                  ▲
+                  │ repo add: 주소 기억 + 목록표 받기 / repo update: 목록표 다시 받기
+                  │
+[내 PC]    helm 설정 파일 (repositories.yaml)   <span class="n">← "bitnami = 이 주소" 기록</span>
+           helm 캐시 (bitnami-index.yaml)       <span class="n">← search repo는 여기서 검색</span>
+                  │
+                  │ helm install: 차트를 받아 YAML 완성 → API 서버로 전송
+                  ▼
+[클러스터] Deployment, Service, Secret ...      <span class="n">← 설치 결과만 있다 (저장소는 모름)</span></code></pre></div>
+<div class="table-wrap"><table>
+<thead><tr><th>파일</th><th>개수</th><th>내용</th></tr></thead>
+<tbody>
+<tr><td><code>~/.config/helm/repositories.yaml</code></td><td>1개</td><td>등록한 모든 저장소의 이름과 주소</td></tr>
+<tr><td><code>~/.cache/helm/repository/&lt;이름&gt;-index.yaml</code></td><td>저장소마다 1개</td><td>그 저장소의 차트 목록. <code>helm search repo</code>가 읽는 파일</td></tr>
+</tbody>
+</table></div>
+<div class="code" data-lang="bash"><pre><code>helm env HELM_REPOSITORY_CONFIG   <span class="c"># /root/.config/helm/repositories.yaml</span>
+helm env HELM_REPOSITORY_CACHE    <span class="c"># /root/.cache/helm/repository</span>
+
+cat /root/.config/helm/repositories.yaml
+<span class="c"># repositories:</span>
+<span class="c"># - name: bitnami</span>
+<span class="c">#   url: https://charts.bitnami.com/bitnami</span>
+
+ls /root/.cache/helm/repository/
+<span class="c"># bitnami-index.yaml  bitnami-charts.txt</span></code></pre></div>
+<ul>
+<li>"어느 노드"에 기록되는 게 아니라 <code>helm repo add</code>를 실행한 <strong>컴퓨터의 그 사용자 홈 폴더</strong>에 기록된다. KodeKloud 랩에서는 controlplane 노드에서 root로 실행하니 <code>/root/.config/helm/repositories.yaml</code>이다.</li>
+<li><code>~</code>는 helm을 실행한 리눅스 사용자의 홈이다. root면 <code>/root</code>, ubuntu 사용자면 <code>/home/ubuntu</code>. 그래서 같은 서버에서도 <strong>사용자마다 저장소 목록이 따로</strong> 있다.</li>
+<li>OS별 기본 경로: Linux <code>~/.config/helm/repositories.yaml</code>, macOS <code>~/Library/Preferences/helm/repositories.yaml</code>, Windows <code>%APPDATA%\helm\repositories.yaml</code>.</li>
+<li><code>repo add</code>로 받은 목록표는 <strong>그 순간의 사본</strong>이다. 저장소 쪽 목록은 시간이 지나며 바뀌니 <code>helm repo update</code>로 다시 받는다 → <a href="#helm-bitnamiapache-1011을-받아-root에-풀기">apache 10.1.1 랩</a></li>
+</ul>
+</section>
+
+<section class="concept" id="무엇을-받아-오나-이미지는-helm이-받지-않는다">
+<h3>무엇을 받아 오나: 이미지는 Helm이 받지 않는다 <span class="badge">12/11 추가</span></h3>
+<p>helm을 실행한 컴퓨터에 오는 건 <strong>텍스트 파일(YAML)뿐</strong>이다. 이미지는 절대 받아 오지 않는다. 단계마다 받는 것이 다르다.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>단계</th><th>내 컴퓨터에 오는 것</th><th>크기</th><th>내용</th></tr></thead>
+<tbody>
+<tr><td><code>helm repo add</code></td><td>주소 한 줄 + <code>index.yaml</code>(차트 목록)</td><td>수 MB</td><td>"mysql 차트 12.0.0이 있고 다운로드 주소는 여기"</td></tr>
+<tr><td><code>helm repo update</code></td><td><code>index.yaml</code> 새로 받기</td><td>수 MB</td><td>최신 차트 목록</td></tr>
+<tr><td><code>helm install</code> / <code>helm pull</code></td><td><strong>차트 파일(.tgz)</strong></td><td>수십 KB</td><td>YAML 템플릿 + <code>values.yaml</code></td></tr>
+<tr><td>(Pod가 뜰 때)</td><td>아무것도 안 옴</td><td>-</td><td><strong>이미지는 worker 노드가 직접 받음</strong></td></tr>
+</tbody>
+</table></div>
+<p>목록표(<code>index.yaml</code>)는 카탈로그(메뉴판)다.</p>
+<div class="code" data-lang="yaml"><pre><code><span class="c"># ~/.cache/helm/repository/bitnami-index.yaml (일부)</span>
+<span class="k">entries</span>:
+  <span class="k">mysql</span>:
+  - <span class="k">name</span>: mysql
+    <span class="k">version</span>: 12.0.0                                         <span class="c"># 차트 버전</span>
+    <span class="k">appVersion</span>: 8.4.0                                       <span class="c"># 안에 든 MySQL 버전</span>
+    <span class="k">urls</span>:
+    - https://charts.bitnami.com/bitnami/mysql-12.0.0.tgz   <span class="c"># 실제 차트 파일 주소</span></code></pre></div>
+<p><code>helm search repo</code>는 이 파일을 검색한다. 그래서 인터넷 없이도 검색이 되고, <code>repo update</code>를 안 하면 최신 버전이 안 보인다.</p>
+<p>install이나 pull로 받는 차트(.tgz)는 YAML 묶음이고, 그 안의 템플릿에는 이미지 <strong>이름만</strong> 적혀 있다.</p>
+<div class="code" data-lang="yaml"><pre><code><span class="c"># templates/statefulset.yaml (단순화)</span>
+<span class="k">image</span>: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+<span class="c"># → docker.io/bitnami/mysql:8.4.0   ← 주소일 뿐, 이미지 데이터가 아니다</span></code></pre></div>
+<div class="code"><pre><code>[내 컴퓨터]      helm: 차트(YAML) 받음 → 빈칸 채움 → API 서버로 전송
+                                                        │
+[control plane]  API 서버 저장 → scheduler: "node01에 띄워라"
+                                                        │
+[node01]         kubelet → containerd: "docker.io/bitnami/mysql:8.4.0 받아 와"
+                 → Docker Hub에서 이미지 다운로드 (수백 MB)
+                 → /var/lib/containerd/ 에 저장 → 컨테이너 실행</code></pre></div>
+<ul>
+<li>이미지는 Pod가 배치된 <strong>worker 노드의 containerd가 직접</strong> 받는다. helm이든 kubectl이든 이미지는 건드리지 않는다.</li>
+<li>그래서 helm 폴더는 아주 작다. 이미지가 안 받아지는 문제(<code>ImagePullBackOff</code>)는 <strong>helm 문제가 아니라 노드의 네트워크나 레지스트리 문제</strong>다.</li>
+</ul>
+<div class="code"><pre><code>helm이 다루는 것       = 설계도 (YAML 텍스트)
+containerd가 다루는 것 = 재료 (이미지 바이너리)
+
+repo add/update  → 메뉴판 (index.yaml)
+install/pull     → 레시피 (차트: YAML 템플릿 + 기본 설정값)
+Pod 생성 시      → 식재료 (이미지)   <span class="n">← worker 노드가 직접 받음</span></code></pre></div>
+</section>
+
+<section class="concept" id="helm-pull-vs-template-vs-install">
+<h3><code>helm pull</code> vs <code>template</code> vs <code>install</code> <span class="badge">12/11 추가</span></h3>
+<p>세 명령은 <strong>어디까지 진행하느냐</strong>가 다르다.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>명령</th><th>① 차트 받기</th><th>② 값 채워 YAML 완성</th><th>③ API 서버로 전송</th><th>④ 설치 기록(release) 저장</th></tr></thead>
+<tbody>
+<tr><td><code>helm pull</code></td><td>✅</td><td>❌</td><td>❌</td><td>❌</td></tr>
+<tr><td><code>helm template</code></td><td>✅</td><td>✅ (화면에 출력)</td><td>❌</td><td>❌</td></tr>
+<tr><td><code>helm install</code></td><td>✅</td><td>✅</td><td>✅</td><td>✅</td></tr>
+</tbody>
+</table></div>
+<div class="table-wrap"><table>
+<thead><tr><th></th><th><code>helm pull</code></th><th><code>helm install</code></th></tr></thead>
+<tbody>
+<tr><td>하는 일</td><td>차트 파일을 <strong>내 PC에 저장</strong></td><td>차트로 <strong>클러스터에 앱을 설치</strong></td></tr>
+<tr><td>결과물</td><td><code>apache-10.1.1.tgz</code> 또는 <code>apache/</code> 폴더</td><td>Deployment, Service 등 + release 기록</td></tr>
+<tr><td>클러스터 접속</td><td>필요 없음</td><td>필요 (kubeconfig)</td></tr>
+<tr><td>받은 차트 파일</td><td>내 폴더에 남음</td><td>캐시에만 두고 사용 (따로 안 남김)</td></tr>
+<tr><td>비유</td><td>레시피 책을 사 와서 책장에 꽂기</td><td>레시피대로 요리해서 내놓기</td></tr>
+</tbody>
+</table></div>
+<h4 id="언제-pull을-쓰나">언제 pull을 쓰나</h4>
+<div class="code" data-lang="bash"><pre><code><span class="c"># 1. 설치 전에 안을 들여다보고 싶을 때</span>
+helm pull bitnami/apache --version 10.1.1 --untar
+cat apache/values.yaml                       <span class="c"># 바꿀 수 있는 설정 확인</span>
+ls apache/templates/                         <span class="c"># 어떤 리소스가 만들어지는지</span>
+
+<span class="c"># 2. 차트를 고쳐서 설치하고 싶을 때</span>
+vi apache/values.yaml                        <span class="c"># 기본값 수정</span>
+helm install my-apache ./apache              <span class="c"># 저장소가 아니라 로컬 폴더로 설치</span>
+
+<span class="c"># 3. 인터넷이 안 되는 환경(폐쇄망)으로 옮길 때</span>
+helm pull bitnami/apache --version 10.1.1    <span class="c"># apache-10.1.1.tgz 파일</span>
+helm install my-apache ./apache-10.1.1.tgz   <span class="c"># USB 등으로 옮긴 뒤</span></code></pre></div>
+<h4 id="install에-넣을-수-있는-차트-위치">install에 넣을 수 있는 차트 위치</h4>
+<div class="code" data-lang="bash"><pre><code>helm install x bitnami/apache                                    <span class="c"># 저장소 (repo add 필요)</span>
+helm install x ./apache                                          <span class="c"># 로컬 폴더 (pull --untar 결과)</span>
+helm install x ./apache-10.1.1.tgz                               <span class="c"># 로컬 압축 파일 (pull 결과)</span>
+helm install x oci://registry-1.docker.io/bitnamicharts/apache   <span class="c"># OCI 레지스트리</span></code></pre></div>
+<p>정리하면 <code>helm pull</code>은 차트를 "가져오기"만, <code>helm install</code>은 차트를 가져와서 "클러스터에 설치"까지 한다.</p>
+</section>
+
+<section class="concept" id="pull만-한-차트를-kubectl로-한꺼번에-적용하기">
+<h3>pull만 한 차트를 kubectl로 한꺼번에 적용하기 <span class="badge">12/11 추가</span></h3>
+<p>차트의 <code>templates/</code>에는 <code>{{ }}</code> 빈칸이 있어서 <strong>그대로 <code>kubectl apply</code> 하면 에러가 난다.</strong> 먼저 <code>helm template</code>으로 빈칸을 채운 뒤 apply 한다.</p>
+<div class="code" data-lang="bash"><pre><code>helm template my-apache /root/apache | kubectl apply -f -</code></pre></div>
+<div class="table-wrap"><table>
+<thead><tr><th>부분</th><th>의미</th></tr></thead>
+<tbody>
+<tr><td><code>helm template my-apache /root/apache</code></td><td>빈칸을 값으로 채워 <strong>완성된 YAML을 화면에 출력</strong> (클러스터에 안 보냄)</td></tr>
+<tr><td><code>|</code></td><td>그 출력을 다음 명령의 입력으로 넘김</td></tr>
+<tr><td><code>kubectl apply -f -</code></td><td><code>-</code>는 "파일 대신 입력(파이프)에서 읽어라"</td></tr>
+</tbody>
+</table></div>
+<div class="code" data-lang="bash"><pre><code><span class="c"># 값을 바꾸거나 네임스페이스를 지정할 때</span>
+helm template my-apache /root/apache -n web --set replicaCount=2 \
+  | kubectl apply -n web -f -
+
+<span class="c"># 파일로 저장해서 확인한 뒤 적용</span>
+helm template my-apache /root/apache &gt; apache.yaml
+less apache.yaml   <span class="c"># 무엇이 만들어질지 확인</span>
+kubectl apply -f apache.yaml</code></pre></div>
+<ul>
+<li class="warn">⚠️ 이 방법은 helm이 <strong>설치 기록(release)을 남기지 않는다.</strong> 쿠버네티스 입장에서는 그냥 kubectl로 만든 리소스다.</li>
+</ul>
+<div class="table-wrap"><table>
+<thead><tr><th></th><th><code>helm install</code></th><th><code>helm template | kubectl apply</code></th></tr></thead>
+<tbody>
+<tr><td>리소스 생성</td><td>✅</td><td>✅</td></tr>
+<tr><td><code>helm list</code>에 보임</td><td>✅</td><td>❌</td></tr>
+<tr><td><code>helm upgrade</code> / <code>rollback</code></td><td>✅</td><td>❌</td></tr>
+<tr><td>지우기</td><td><code>helm uninstall</code></td><td>같은 출력으로 <code>kubectl delete</code></td></tr>
+</tbody>
+</table></div>
+<p>release가 없으니 <code>helm uninstall</code>로는 못 지운다. 만들 때와 같은 출력을 <code>kubectl delete</code>에 넘긴다.</p>
+<div class="code" data-lang="bash"><pre><code>helm template my-apache /root/apache | kubectl delete -f -</code></pre></div>
+</section>
+
+<section class="concept" id="helm은-어디서-실행되나">
+<h3>Helm은 어디서 실행되나 <span class="badge">12/11 추가</span></h3>
+<p>controlplane에서만 되는 게 아니다. Helm은 <strong>kubectl과 같은 클라이언트 도구</strong>라서, kubeconfig가 있고 API 서버에 접속할 수 있는 곳이면 <strong>어디서든</strong> 실행할 수 있다.</p>
+<div class="code"><pre><code>[어디서든: 내 Mac, CI 서버, controlplane 노드 ...]
+   helm install ...
+     │ 1. 차트를 받아 YAML을 완성 (helm이 실행되는 컴퓨터에서 처리)
+     │ 2. kubeconfig로 API 서버에 전송 (kubectl과 같은 방식)
+     ▼
+[control plane]  API 서버 → etcd에 저장 → scheduler가 노드 배정
+     ▼
+[worker 노드]    실제 Pod 실행</code></pre></div>
+<p>Helm이 하는 일은 <strong>"YAML을 만들어서 API 서버에 보내는 것"</strong>까지다. 그 뒤는 kubectl로 apply한 것과 똑같이 진행된다.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>환경</th><th>helm을 실행하는 곳</th></tr></thead>
+<tbody>
+<tr><td>KodeKloud 랩</td><td>controlplane 노드 터미널 (도구가 거기 설치돼 있음)</td></tr>
+<tr><td>로컬 kind 클러스터</td><td>내 Mac (kind 클러스터는 Docker 안에 있음)</td></tr>
+<tr><td>실무</td><td>개발자 PC, <strong>CI/CD 서버</strong>(GitHub Actions, Jenkins), Argo CD</td></tr>
+<tr><td>CKAD 시험</td><td>주어진 터미널 (보통 kubectl과 helm이 설치된 작업용 호스트)</td></tr>
+</tbody>
+</table></div>
+<ul>
+<li>KodeKloud 랩에서 controlplane에서 했던 건 그곳이 controlplane이어서가 아니라 <strong>kubectl, helm, kubeconfig가 거기 미리 설치돼 있어서</strong>다. 지금 터미널이 어느 노드인지는 <a href="11-kubeconfig-rbac.html#지금-터미널이-controlplane인지-worker인지-확인">11. 지금 터미널이 controlplane인지 worker인지 확인</a> 참고.</li>
+<li>예전 Helm 2에는 클러스터 안에서 도는 <strong>Tiller</strong>라는 서버 Pod가 있었다. Helm 3부터 없어져서 지금은 클라이언트만 있다. 클러스터에 helm 관련 Pod는 없고, 남는 건 release 기록 Secret뿐이다.</li>
+</ul>
 </section>
 </section>
 
 <section class="part labs" id="labs">
 <h2>🧪 랩 오답</h2>
-<article class="lab" id="helm-set으로-값-바꿔-설치하기">
-<h3><span class="tag">Helm</span> <code>--set</code>으로 값 바꿔 설치하기 <span class="badge">12/11 추가</span></h3>
+<article class="lab" id="helm-설치-스크립트를-붙여-넣었더니-터미널이-끊겼다">
+<h3><span class="tag">Helm</span> 설치 스크립트를 붙여 넣었더니 터미널이 끊겼다 <span class="badge">12/11 추가</span></h3>
 <ul>
-<li class="situation"><strong>상황</strong>: apache 차트를 release <code>mywebapp</code>으로, replicas 2개, NodePort 30080으로 설치하는 문제.</li>
-<li class="mine"><strong>내 답</strong>: <code>helm install mywebapp bitnami/apache --set nodeport=30080,replicaCount=2</code> ❌</li>
+<li class="situation"><strong>상황</strong>: Helm 공식 문서의 apt 설치 안내를 복사해 터미널에 붙여 넣었더니 <code>logout</code>이 찍히고 "Press Enter to Reconnect"가 떴다.</li>
+<li class="why"><p><strong>왜</strong>: 세 가지가 겹쳤다.</p>
+<ol>
+<li><strong>앞 단계를 건너뛰고 <code>if</code> 블록만 실행했다.</strong> 문서의 <code>if</code> 블록은 앞 두 줄이 먼저 실행됐다고 가정한다. 그 두 줄이 없으니 변수는 비어 있고 키 파일도 없어서 비교가 무조건 실패한다.
+<div class="code" data-lang="bash"><pre><code>HELM_BUILDKITE_APT_KEY_ID="..."                              <span class="c"># ① 비교할 정답 키 ID (변수)</span>
+curl -fsSL https://.../gpgkey &gt; "${TMPDIR:-/tmp}/helm.asc"   <span class="c"># ② 키 파일 다운로드</span>
+if [ ... ]; then ... fi                                      <span class="c"># ③ ①과 ② 비교 ← 이것만 실행</span></code></pre></div></li>
+<li><strong>줄바꿈 <code>\</code>가 깨졌다.</strong> <code>\</code>는 "다음 줄과 이어진다"는 뜻인데, <code>\</code> 뒤에 <strong>공백이 하나 따라 붙어</strong> 복사됐다. bash가 <code>\ </code>를 "공백 문자"로 해석해서 gpg는 <code>' '</code>라는 파일을 찾았고, 괄호 짝도 깨졌다.
+<div class="code"><pre><code>-bash: unexpected EOF while looking for matching &#96;)'
+gpg: can't open ' ': No such file or directory</code></pre></div></li>
+<li><strong><code>exit 1</code>이 터미널 자체를 종료했다.</strong> 검사가 실패하자 <code>exit 1</code>이 실행됐다. 스크립트 파일 안이었다면 스크립트만 끝나지만, <strong>대화형 터미널에서 실행하면 내 셸이 종료된다.</strong> 그래서 <code>logout</code>이 찍혔다.</li>
+</ol></li>
+<li class="next"><p><strong>다음엔</strong>: 문서의 코드 블록은 <strong>처음부터 순서대로 전부</strong> 붙여 넣는다. 줄 끝 <code>\</code> 뒤에 공백이 붙지 않았는지 본다.</p>
+<p>💡 <code>exit</code>이 들어 있는 긴 스크립트는 파일로 저장해서 <code>bash install.sh</code>로 실행하면, <code>exit</code>이 그 스크립트만 끝내고 내 셸은 남는다.</p></li>
+</ul>
+</article>
+
+<article class="lab" id="helm-내-이해-점검-repo-add에서-install까지">
+<h3><span class="tag">Helm</span> 내 이해 점검: <code>repo add</code>에서 <code>install</code>까지 <span class="badge">12/11 추가</span></h3>
+<ul>
+<li class="mine"><strong>내가 이해한 것</strong>: <code>helm repo add</code>는 내 로컬에 저장소 주소를 등록하는 것이고, 그래서 install을 할 수 있다. <code>bitnami/mysql</code>을 받고 싶으면 <code>helm search repo</code>로 bitnami를 찾아 tgz로 받고, 내 로컬 helm chart에 mysql 관련 내용을 등록한 다음 API 서버로 생성 명령을 보낸다.</li>
+<li class="answer"><p><strong>평가</strong>: 큰 흐름은 맞다. 세 군데만 고친다.</p>
+<p>✅ 맞는 부분: <code>repo add</code>는 로컬에 저장소 주소를 등록하는 것이고, 등록해야 <code>bitnami/mysql</code>처럼 이름으로 install 할 수 있다. tgz(차트)를 받아서 최종적으로 API 서버에 생성 요청을 보낸다.</p>
+<p>❌ 고칠 부분:</p>
+<ol>
+<li><strong><code>repo add</code>는 주소만 등록하는 게 아니라 목록표(index)도 받아 온다.</strong> install은 이 목록표에서 tgz 다운로드 주소를 찾는다. 주소만으로는 install할 수 없다.</li>
+<li><strong>install이 search를 하는 게 아니다.</strong> <code>helm search repo</code>는 사람이 차트 이름과 버전을 찾아보는 명령일 뿐이고 install 과정에 들어 있지 않다. 이름을 이미 알면 search 없이 바로 install한다.</li>
+<li><strong>로컬에 "등록"하는 단계는 없다. 대신 "YAML 완성" 단계가 있다.</strong> tgz를 받은 뒤 일어나는 일은 템플릿의 빈칸을 values로 채워 완성된 YAML을 만드는 것이다. 설치 기록(release)은 로컬이 아니라 <strong>클러스터의 Secret</strong>에 저장된다.</li>
+</ol></li>
+<li class="why"><p><strong>실제 흐름</strong>:</p>
+<div class="code"><pre><code>repo add = 주소 등록 (repositories.yaml) + 목록표 다운로드 (bitnami-index.yaml)
+
+install  → 목록표에서 bitnami/mysql의 tgz 주소 확인 → tgz 받기 → 압축 풀기
+         → values 합치기 (기본값 + --set) → 템플릿 빈칸 채우기 → 완성된 YAML
+         → API 서버로 전송 → release 기록 (클러스터의 Secret)</code></pre></div></li>
+<li class="next"><strong>다음엔</strong>: install은 "목록표에서 주소 찾기 → 받기 → YAML 완성 → 전송"이다. search와 로컬 등록은 이 흐름에 없다 → <a href="#helm-pull-vs-template-vs-install">pull vs template vs install</a></li>
+</ul>
+</article>
+
+<article class="lab" id="helm-bitnamiapache-1011을-받아-root에-풀기">
+<h3><span class="tag">Helm</span> <code>bitnami/apache</code> 10.1.1을 받아 <code>/root</code>에 풀기 <span class="badge">12/11 추가</span></h3>
+<ul>
+<li class="situation"><strong>상황</strong>: <code>bitnami/apache</code> 차트 10.1.1 버전을 받아 <code>/root</code> 아래에 압축을 풀라는 문제. 설치는 하지 말고 받아서 풀기만 한다. 채점 항목은 "/root 아래에 풀렸는가", "차트 버전이 10.1.1인가" 두 가지.</li>
+<li class="mine"><strong>막힌 곳</strong>: <code>helm repo add bitnami https://charts.bitnami.com/bitnami</code>를 했는데 apache가 안 보였다. 한 번 없으면 계속 없는 건지 헷갈렸다.</li>
 <li class="answer"><p><strong>정답</strong>:</p>
+<div class="code" data-lang="bash"><pre><code>helm pull bitnami/apache --version 10.1.1 --untar --untardir /root</code></pre></div>
+<div class="table-wrap"><table>
+<thead><tr><th>부분</th><th>의미</th></tr></thead>
+<tbody>
+<tr><td><code>helm pull</code></td><td>차트를 <strong>내려받기만</strong> 한다 (install 안 함)</td></tr>
+<tr><td><code>bitnami/apache</code></td><td>저장소 별명 / 차트 이름</td></tr>
+<tr><td><code>--version 10.1.1</code></td><td><strong>chart version</strong> 지정 (안에 든 apache의 버전이 아니다)</td></tr>
+<tr><td><code>--untar</code></td><td>받은 <code>.tgz</code>의 압축을 풀어 폴더로 만든다</td></tr>
+<tr><td><code>--untardir /root</code></td><td>압축 푼 폴더를 둘 위치. <code>cd /root</code> 한 뒤라면 빼도 된다 (기본값이 현재 폴더)</td></tr>
+</tbody>
+</table></div>
+<div class="code" data-lang="bash"><pre><code>ls /root/apache
+<span class="c"># Chart.yaml  values.yaml  templates/  charts/ ...</span>
+grep '^version' /root/apache/Chart.yaml
+<span class="c"># version: 10.1.1</span></code></pre></div></li>
+<li class="why"><p><strong>왜 안 보였나</strong>: <code>repo add</code>는 <strong>추가한 그 순간의 목록표 사본</strong>을 받아 둔 것뿐이라 "한 번 없으면 계속 없다"는 아니다. 없을 때는 아래 순서로 확인한다.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>#</th><th>원인</th><th>확인 / 해결</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>내 PC의 <strong>목록표가 옛날 것</strong></td><td><code>helm repo update</code></td></tr>
+<tr><td>2</td><td>저장소 <strong>이름이나 주소가 다름</strong></td><td><code>helm repo list</code></td></tr>
+<tr><td>3</td><td><strong>검색어가 다름</strong></td><td><code>helm search repo apache</code> (앞에 <code>bitnami/</code> 없이)</td></tr>
+<tr><td>4</td><td><strong>그 버전이 저장소 목록에서 빠짐</strong></td><td><code>--versions</code>로 확인 → OCI로 받기</td></tr>
+</tbody>
+</table></div>
+<div class="code" data-lang="bash"><pre><code>helm repo list                                             <span class="c"># 이름과 주소가 맞는지</span>
+helm repo update                                           <span class="c"># 목록표 새로 받기</span>
+helm search repo apache                                    <span class="c"># 이름 확인</span>
+helm search repo bitnami/apache --versions | grep 10.1.1   <span class="c"># 원하는 버전이 있는지</span></code></pre></div>
+<p><strong>저장소 쪽 목록은 시간이 지나며 바뀐다.</strong> 새 버전은 추가되고 오래된 버전은 빠지기도 한다. Bitnami는 HTTP 저장소(<code>charts.bitnami.com</code>)의 목록 크기를 줄이려고 오래된 버전을 index에서 뺐고, 2025년에 배포 정책도 바뀌었다. 그래서 최신 버전은 보이는데 10.1.1 같은 옛 버전은 목록에 없을 수 있다. 이럴 때는 Bitnami의 <strong>OCI 저장소</strong>에서 바로 받는다. <code>repo add</code>가 필요 없다.</p>
+<div class="code" data-lang="bash"><pre><code>helm pull oci://registry-1.docker.io/bitnamicharts/apache \
+  --version 10.1.1 --untar --untardir /root</code></pre></div>
+<p>이 문제의 채점은 결과(<code>/root/apache</code>의 Chart.yaml 버전)만 볼 가능성이 높아서, 어느 경로로 받았는지는 상관없을 것이다.</p></li>
+<li class="next"><p><strong>다음엔</strong>: 에러 메시지로 원인을 가른다.</p>
+<ul>
+<li><code>Error: repo bitnami not found</code> → 저장소가 등록되지 않았다. <code>helm repo list</code>로 보고 없으면 <code>helm repo add bitnami https://charts.bitnami.com/bitnami</code>, <code>helm repo update</code>.</li>
+<li><code>chart "apache" version "10.1.1" not found</code> → 목록표가 옛것이거나 그 버전이 빠졌다. <code>helm repo update</code> → <code>--versions</code>로 확인 → 그래도 없으면 OCI.</li>
+</ul></li>
+</ul>
+</article>
+
+<article class="lab" id="helm-set으로-mywebapp-설치하기">
+<h3><span class="tag">Helm</span> <code>--set</code>으로 mywebapp 설치하기 (replicas 2, NodePort 30080) <span class="badge">12/11 추가</span></h3>
+<ul>
+<li class="situation"><strong>상황</strong>: 받아 둔 apache 차트로 release <code>mywebapp</code>을 replica 2개, NodePort 30080으로 설치하는 문제. <span class="muted">(문제 원문 스크린샷은 없어서 Notion 메모 두 줄로 정리했다)</span></li>
+<li class="mine"><strong>내 답</strong>: <code>helm install mywebapp bitnami/apache --set nodeport=30080,replicaCount=2</code> ❌</li>
+<li class="answer"><p><strong>정답</strong>: 차트 폴더(<code>/root/apache</code>) 안에서</p>
 <div class="code" data-lang="bash"><pre><code>helm install mywebapp . \
   --set replicaCount=2 \
   --set service.type=NodePort \
   --set service.nodePorts.http=30080</code></pre></div></li>
-<li class="why"><strong>왜</strong>: <code>--set</code>의 키는 차트의 <code>values.yaml</code> 구조 그대로 써야 한다. <code>nodeport</code> 같은 키는 없어서 무시된다. 서비스 타입도 따로 NodePort로 바꿔야 한다.</li>
-<li class="next"><strong>다음엔</strong>: 먼저 <code>helm show values &lt;차트&gt;</code>(또는 <code>values.yaml</code>)에서 정확한 키 경로를 찾고 <code>--set</code>을 쓴다.</li>
-</ul>
-</article>
-
-<article class="lab" id="helm-설치-중-터미널이-끊김">
-<h3><span class="tag">Helm</span> Helm 설치 중 터미널이 끊김 <span class="badge">12/11 추가</span></h3>
-<ul>
-<li class="situation"><strong>상황</strong>: 공식 문서의 apt 설치 스크립트를 복사해 실행했더니 <code>logout</code>이 찍히고 "Press Enter to Reconnect"가 떴다.</li>
-<li class="why"><strong>왜</strong>:
+<li class="why"><p><strong>왜</strong>:</p>
 <ol>
-<li>앞의 변수·키 다운로드 줄을 건너뛰고 <code>if</code> 블록만 실행해 비교가 무조건 실패했다.</li>
-<li>줄바꿈 <code>\</code> 뒤에 공백이 붙어 복사돼 명령이 깨졌다(<code>unexpected EOF</code>).</li>
-<li>검사 실패로 <code>exit 1</code>이 실행됐다. 대화형 셸에서 <code>exit</code>은 <strong>내 셸 자체를 종료</strong>한다.</li>
-</ol></li>
-<li class="next"><strong>다음엔</strong>: 스크립트는 처음부터 순서대로 붙여 넣는다. 정리할 때는 <code>helm template my-apache /root/apache | kubectl delete -f -</code>처럼 렌더링 결과로 지울 수도 있다.</li>
+<li><code>--set</code>의 키는 차트 <code>values.yaml</code>의 <strong>경로 그대로</strong> 써야 한다. <code>nodeport</code>라는 키는 이 차트의 템플릿 어디에서도 읽지 않아서 NodePort 30080이 반영되지 않는다.</li>
+<li>NodePort 번호는 <code>service.nodePorts.http</code>에 넣고, 서비스 타입도 <code>service.type=NodePort</code>로 따로 바꿔야 한다.</li>
+<li><code>bitnami/apache</code>는 저장소의 차트(버전을 안 주면 최신)를 쓰고, <code>.</code>은 지금 폴더에 받아 둔 차트를 쓴다. 폴더 밖에서라면 <code>helm install mywebapp /root/apache ...</code>로 경로를 준다.</li>
+</ol>
+<p><code>--set a=1,b=2</code>처럼 쉼표로 이어 쓰는 것과 <code>--set</code>을 여러 번 쓰는 것은 같다. 틀린 건 키 이름이다.</p></li>
+<li class="next"><p><strong>다음엔</strong>: <code>--set</code>을 쓰기 전에 <code>values.yaml</code>에서 키 경로부터 찾는다.</p>
+<div class="code" data-lang="bash"><pre><code><span class="c"># 받아 둔 차트 (저장소 차트라면 /root/apache 대신 bitnami/apache)</span>
+helm show values /root/apache | grep -n -A2 nodePorts</code></pre></div>
+<div class="code" data-lang="yaml"><pre><code><span class="c"># values.yaml의 service 부분 (요약)</span>
+<span class="k">service</span>:
+  <span class="k">type</span>: ...     <span class="c"># ← --set service.type=NodePort</span>
+  <span class="k">nodePorts</span>:
+    <span class="k">http</span>: ...   <span class="c"># ← --set service.nodePorts.http=30080</span></code></pre></div>
+<div class="code" data-lang="bash"><pre><code>helm list                  <span class="c"># mywebapp이 보이는지</span>
+helm get values mywebapp   <span class="c"># 내가 준 값 (USER-SUPPLIED VALUES)</span>
+k get deploy,svc           <span class="c"># READY 2/2, TYPE NodePort, PORT(S) 80:30080/TCP</span></code></pre></div></li>
 </ul>
 </article>
 </section>
