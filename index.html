@@ -42,6 +42,7 @@
 <a class="card" href="notes/13-api-versions.html"><span class="num">13</span><span class="title">API 버전 · alpha API 켜기</span><span class="kw">Major.Minor.Patch, preferred version, kubectl proxy, --runtime-config, crictl</span><span class="badge">12/05 추가</span></a>
 <a class="card" href="notes/14-crd.html"><span class="num">14</span><span class="title">CRD · 커스텀 리소스</span><span class="kw">CRD vs CR, &lt;plural&gt;.&lt;group&gt;, scope, names·shortNames, openAPIV3Schema, apply 순서, get all에 안 나옴, explain으로 spec 필드 보기</span><span class="badge">12/08 추가</span></a>
 <a class="card" href="notes/15-helm.html"><span class="num">15</span><span class="title">Helm</span><span class="kw">Chart·Repository·Release·Values, chart version vs app version, repo add가 받는 것, pull vs template vs install, --set 키 경로, OCI로 옛 버전 받기, template | kubectl apply</span><span class="badge">12/11 추가</span></a>
+<a class="card" href="notes/16-kustomize.html"><span class="num">16</span><span class="title">Kustomize</span><span class="kw">-k는 폴더(kustomization.yaml 이름 규칙), kubectl kustomize = 출력만, patch(JSON 6902 vs strategic merge, |-), $patch: delete, components로 골라 켜기, resources vs components</span><span class="badge">12/12 추가</span></a>
 </div>
 </section>
 
@@ -121,6 +122,16 @@
 <li><code>helm template &lt;이름&gt; &lt;차트&gt; | kubectl apply -f -</code>는 release가 남지 않는다. <code>helm list</code>·<code>upgrade</code>·<code>rollback</code>이 안 되고, 지울 때도 <code>| kubectl delete -f -</code> <span class="badge">12/11</span> <a class="ref" href="notes/15-helm.html#pull만-한-차트를-kubectl로-한꺼번에-적용하기">15</a></li>
 <li>chart version은 차트(YAML 묶음)의 버전, app version은 안에 든 앱의 버전이다. <code>--version</code>으로 고르는 건 chart version <span class="badge">12/11</span> <a class="ref" href="notes/15-helm.html#chart-version-vs-app-version">15</a></li>
 </ol>
+
+<h3>Kustomize</h3>
+<ol start="42">
+<li><code>kubectl apply -k</code>는 폴더를 받는다. 그 안의 <code>kustomization.yaml</code>(또는 <code>.yml</code>, <code>Kustomization</code>)만 읽고, 이름은 바꿀 수 없고 폴더당 하나 <span class="badge">12/12</span> <a class="ref" href="notes/16-kustomize.html#kubectl-apply--k는-폴더를-받는다">16</a></li>
+<li><code>kubectl kustomize &lt;폴더&gt;</code>(= <code>kustomize build</code>)는 최종 YAML 출력만 한다. "적용 후" 결과를 묻는 문제는 이걸로 확인 <span class="badge">12/12</span> <a class="ref" href="notes/16-kustomize.html#kustomize-build와-kubectl-kustomize-출력만-한다">16</a></li>
+<li>클러스터에 가는 건 원본 파일 값이 아니라 patch까지 적용한 결과다. replicas나 라벨을 물으면 <code>patches</code>와 따로 뺀 patch 파일까지 본다 <span class="badge">12/12</span> <a class="ref" href="notes/16-kustomize.html#kustomize-patch-적용-후-nginx-pod는-몇-개">16</a></li>
+<li>JSON 6902 patch를 <code>kustomization.yaml</code>에 바로 쓰면 <code>patch: |-</code> 아래에, 파일로 빼면 <code>patch:</code> 대신 <code>path:</code> <span class="badge">12/12</span> <a class="ref" href="notes/16-kustomize.html#kustomize-patch-아래에-목록을-바로-쓰면-에러">16</a></li>
+<li>strategic merge로 목록 항목을 지우려면 <code>- name: &lt;이름&gt;</code> + <code>$patch: delete</code>. 안 적는다고 지워지지 않고, <code>apiVersion</code>·<code>kind</code>·<code>metadata.name</code>도 쓴다 <span class="badge">12/12</span> <a class="ref" href="notes/16-kustomize.html#kustomize-strategic-merge-patch로-memcached-컨테이너-지우기">16</a></li>
+<li>base 리소스까지 고치는 선택 기능은 <code>components:</code>로 넣고, 그 폴더는 <code>kind: Component</code>(<code>v1alpha1</code>). <code>resources:</code>로 넣은 폴더의 설정은 자기 폴더 리소스에만 닿는다 <span class="badge">12/12</span> <a class="ref" href="notes/16-kustomize.html#resources-vs-components-폴더-설정이-어디까지-닿나">16</a></li>
+</ol>
 </section>
 
 <section id="다시-볼-것">
@@ -137,7 +148,7 @@
 <ol>
 <li>주제에 맞는 노트 파일(<code>notes/*.html</code>)을 열어 <code>&lt;section class="part labs" id="labs"&gt;</code> 안에 아래 템플릿을 붙여 넣고 채운다. 비어 있는 노트라면 "아직 없음" 문단을 지운다.</li>
 <li>목차(왼쪽 "이 페이지")에도 보이게 하려면 <code>&lt;nav class="toc"&gt;</code>의 <code>labs</code> 항목 아래에 <code>&lt;li&gt;&lt;a href="#고유-id"&gt;…&lt;/a&gt;&lt;/li&gt;</code>를 추가한다.</li>
-<li>맞는 노트가 없으면 비슷한 노트를 복사해 <code>notes/16-주제.html</code>을 만들고, 이 페이지의 카드와 앞 노트의 "다음" 링크를 고친다.</li>
+<li>맞는 노트가 없으면 비슷한 노트를 복사해 <code>notes/17-주제.html</code>을 만들고, 이 페이지의 카드와 앞 노트의 "다음" 링크를 고친다.</li>
 <li>코드 안의 <code>&lt;</code>, <code>&gt;</code>, <code>&amp;</code>는 <code>&amp;lt;</code>, <code>&amp;gt;</code>, <code>&amp;amp;</code>로 바꿔 쓴다.</li>
 </ol>
 <div class="code" data-lang="html"><pre><code>&lt;article class="lab" id="고유-id"&gt;
@@ -156,6 +167,7 @@
 <section id="업데이트-기록">
 <h2>업데이트 기록</h2>
 <ul class="history">
+<li><strong>2026-12-12</strong>: Notion에 새로 올린 스크린샷 12장을 정리해 <a href="notes/16-kustomize.html">16. Kustomize</a>를 추가함. <a href="notes/15-helm.html">15</a>의 <code>helm template</code> 설명에 16으로 가는 연결을 넣음. 시험 직전 체크리스트에 6개 추가. 새로 들어간 부분에는 <span class="badge">12/12 추가</span> 표시.</li>
 <li><strong>2026-12-11</strong>: Notion에 새로 올린 스크린샷 19장과 메모를 정리해 <a href="notes/15-helm.html">15. Helm</a>을 추가함. <a href="notes/11-kubeconfig-rbac.html">11</a>에는 hostname과 current-context의 차이, 지금 터미널이 controlplane인지 확인하는 법을 넣음. 시험 직전 체크리스트에 7개 추가. 새로 들어간 부분에는 <span class="badge">12/11 추가</span> 표시.</li>
 <li><strong>2026-12-08</strong>: Notion에 새로 올린 스크린샷 10장을 정리해 <a href="notes/14-crd.html">14. CRD · 커스텀 리소스</a>를 추가함. <a href="notes/08-service-ingress.html">08</a>에는 Service가 Pod 라벨로 연결되는 원리와 포트 정리를, <a href="notes/06-probe-deployment.html">06</a>에는 카나리 배포 개념과 랩을 넣음. 시험 직전 체크리스트에 7개 추가. 새로 들어간 부분에는 <span class="badge">12/08 추가</span> 표시.</li>
 <li><strong>2026-12-05</strong>: 노트를 Markdown에서 HTML로 옮김. Notion에 새로 올린 스크린샷 10장을 정리해 <a href="notes/12-admission-controller.html">12. Admission Controller · Webhook</a>, <a href="notes/13-api-versions.html">13. API 버전 · alpha API 켜기</a>를 추가하고, 01에 describe vs explain, 04와 11에 연결 링크를 넣음. 새로 들어간 부분에는 <span class="badge">12/05 추가</span> 표시.</li>
