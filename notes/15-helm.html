@@ -315,6 +315,7 @@ helm install x oci://registry-1.docker.io/bitnamicharts/apache   <span class="c"
 <tr><td><code>kubectl apply -f -</code></td><td><code>-</code>는 "파일 대신 입력(파이프)에서 읽어라"</td></tr>
 </tbody>
 </table></div>
+<p>Kustomize에서는 <code>kubectl kustomize</code>(= <code>kustomize build</code>)가 <code>helm template</code>과 같은 역할이다 → <a href="16-kustomize.html#kustomize-build와-kubectl-kustomize-출력만-한다">16. kustomize build와 kubectl kustomize</a></p>
 <div class="code" data-lang="bash"><pre><code><span class="c"># 값을 바꾸거나 네임스페이스를 지정할 때</span>
 helm template my-apache /root/apache -n web --set replicaCount=2 \
   | kubectl apply -n web -f -
@@ -492,7 +493,7 @@ k get deploy,svc           <span class="c"># READY 2/2, TYPE NodePort, PORT(S) 8
 
 <nav class="pager">
 <a class="prev" href="14-crd.html"><span>← 이전</span>14. CRD · 커스텀 리소스</a>
-<a class="next" href="../index.html"><span>다음 →</span>목차로</a>
+<a class="next" href="16-kustomize.html"><span>다음 →</span>16. Kustomize</a>
 </nav>
 </main>
 </div>
