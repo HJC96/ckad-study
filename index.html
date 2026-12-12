@@ -37,10 +37,11 @@
 <a class="card" href="notes/08-service-ingress.html"><span class="num">08</span><span class="title">Service · Ingress</span><span class="kw">Deployment/Service/Ingress 역할, selector ↔ Pod 라벨, containerPort vs port/targetPort, Ingress Controller 찾기, IngressClass, rewrite-target</span></a>
 <a class="card" href="notes/09-networkpolicy.html"><span class="num">09</span><span class="title">NetworkPolicy</span><span class="kw">Ingress/Egress, 화이트리스트, ping(ICMP), egress to: + DNS 53, AND vs OR</span></a>
 <a class="card" href="notes/10-storage.html"><span class="num">10</span><span class="title">스토리지: PV · PVC · StorageClass</span><span class="kw">PV/PVC 바인딩 규칙, reclaim policy, pvc-protection, StorageClass, VolumeBindingMode</span></a>
-<a class="card" href="notes/11-kubeconfig-rbac.html"><span class="num">11</span><span class="title">kubeconfig · RBAC · 사용자</span><span class="kw">context, Role/RoleBinding, apiGroups: [""], ClusterRole, 401 vs 403, can-i --as</span></a>
+<a class="card" href="notes/11-kubeconfig-rbac.html"><span class="num">11</span><span class="title">kubeconfig · RBAC · 사용자</span><span class="kw">context, Role/RoleBinding, apiGroups: [""], ClusterRole, 401 vs 403, can-i --as, hostname vs current-context</span><span class="badge">12/11 추가</span></a>
 <a class="card" href="notes/12-admission-controller.html"><span class="num">12</span><span class="title">Admission Controller · Webhook</span><span class="kw">요청이 거치는 세 관문, 내장 admission vs Webhook Configuration, enable/disable-admission-plugins, rules, failurePolicy, TLS Secret</span><span class="badge">12/05 추가</span></a>
 <a class="card" href="notes/13-api-versions.html"><span class="num">13</span><span class="title">API 버전 · alpha API 켜기</span><span class="kw">Major.Minor.Patch, preferred version, kubectl proxy, --runtime-config, crictl</span><span class="badge">12/05 추가</span></a>
 <a class="card" href="notes/14-crd.html"><span class="num">14</span><span class="title">CRD · 커스텀 리소스</span><span class="kw">CRD vs CR, &lt;plural&gt;.&lt;group&gt;, scope, names·shortNames, openAPIV3Schema, apply 순서, get all에 안 나옴, explain으로 spec 필드 보기</span><span class="badge">12/08 추가</span></a>
+<a class="card" href="notes/15-helm.html"><span class="num">15</span><span class="title">Helm</span><span class="kw">Chart·Repository·Release·Values, chart version vs app version, repo add가 받는 것, pull vs template vs install, --set 키 경로, OCI로 옛 버전 받기, template | kubectl apply</span><span class="badge">12/11 추가</span></a>
 </div>
 </section>
 
@@ -94,6 +95,7 @@
 <li>Role의 <code>apiGroups: [""]</code>는 core 그룹(pods, configmaps, secrets…). nodes·PV처럼 네임스페이스가 없는 리소스는 ClusterRole로 <a class="ref" href="notes/11-kubeconfig-rbac.html">11</a></li>
 <li>Kubernetes에는 사용자 객체가 없다. 인증 실패는 401, 권한 없음은 403 <a class="ref" href="notes/11-kubeconfig-rbac.html#인증401과-인가403">11</a></li>
 <li><code>k auth can-i ... --as &lt;이름&gt;</code>은 이름에 오타가 있어도 에러 없이 <code>no</code>가 나온다 <a class="ref" href="notes/11-kubeconfig-rbac.html">11</a></li>
+<li><code>hostname</code>은 터미널이 있는 서버, <code>k config current-context</code>는 kubectl이 요청을 보낼 클러스터다. 지금 터미널이 controlplane인지는 <code>k get nodes</code>의 ROLES나 <code>/etc/kubernetes/manifests/</code>로 확인 <span class="badge">12/11</span> <a class="ref" href="notes/11-kubeconfig-rbac.html#hostname-vs-current-context-내가-서-있는-곳과-요청을-보내는-곳">11</a></li>
 <li>RBAC는 "누가 어떤 리소스에 무엇을"까지만 본다. 요청 내용(이미지, root 실행 등)을 보고 막거나 고치는 건 Admission Controller <span class="badge">12/05</span> <a class="ref" href="notes/12-admission-controller.html#요청이-api-서버에서-거치는-세-관문">12</a></li>
 <li>내장 admission controller는 <code>kubectl get</code>으로 안 보인다. <code>/etc/kubernetes/manifests/kube-apiserver.yaml</code>의 <code>--enable-admission-plugins</code>, <code>--disable-admission-plugins</code>를 본다 <span class="badge">12/05</span> <a class="ref" href="notes/12-admission-controller.html#켜져-있는-admission-controller-확인하기">12</a></li>
 <li>웹훅의 <code>failurePolicy</code> 기본값은 <code>Fail</code>. 웹훅 서버가 죽어 있으면 Pod 생성도 거부된다 <span class="badge">12/05</span> <a class="ref" href="notes/12-admission-controller.html#webhook-rules가-뜻하는-것-그리고-웹훅이-호출되는-경우">12</a></li>
@@ -103,11 +105,21 @@
 </ol>
 
 <h3>CRD</h3>
-<ol start="31">
+<ol start="32">
 <li>CRD 이름은 <code>&lt;plural&gt;.&lt;group&gt;</code>, CR의 <code>apiVersion</code>은 <code>&lt;group&gt;/&lt;version&gt;</code>. CRD 자체는 항상 cluster-scoped이고, <code>scope</code>는 CR의 범위다 <span class="badge">12/08</span> <a class="ref" href="notes/14-crd.html#crd-yaml-구조">14</a></li>
 <li>CRD를 먼저 apply해야 CR이 만들어진다. 순서가 바뀌면 <code>no matches for kind</code> 에러 <span class="badge">12/08</span> <a class="ref" href="notes/14-crd.html#crd와-cr-종류-등록과-객체-생성">14</a></li>
 <li><code>k get all</code>에는 CR도 ConfigMap도 안 나온다. <code>k get &lt;plural 또는 shortName&gt;</code>으로 직접 조회한다 <span class="badge">12/08</span> <a class="ref" href="notes/14-crd.html#k-get-all에-cr이-안-나오는-이유">14</a></li>
 <li>CR의 spec 필드는 <code>k explain &lt;plural&gt;.spec</code>이 가장 빠르다. <code>describe</code>는 키 첫 글자를 대문자로 바꿔 보여 준다 <span class="badge">12/08</span> <a class="ref" href="notes/14-crd.html#crd-collectorsmonitoringcontroller의-spec-필드는">14</a></li>
+</ol>
+
+<h3>Helm</h3>
+<ol start="36">
+<li><code>helm repo add</code>는 클러스터가 아니라 helm을 실행한 컴퓨터에 주소를 적고 목록표(<code>index.yaml</code>)를 받는다. 차트(tgz)는 install·pull 때 받고, 이미지는 worker 노드가 받는다 <span class="badge">12/11</span> <a class="ref" href="notes/15-helm.html#helm-repo-add는-무엇을-하나">15</a></li>
+<li><code>helm pull &lt;차트&gt; --version &lt;버전&gt; --untar --untardir /root</code>는 받아서 풀기만 한다. 설치는 안 한다 <span class="badge">12/11</span> <a class="ref" href="notes/15-helm.html#helm-bitnamiapache-1011을-받아-root에-풀기">15</a></li>
+<li>차트 버전이 안 보이면 <code>helm repo update</code> → <code>helm search repo &lt;차트&gt; --versions</code> → 그래도 없으면 <code>oci://registry-1.docker.io/bitnamicharts/&lt;차트&gt;</code>에서 받는다 <span class="badge">12/11</span> <a class="ref" href="notes/15-helm.html#helm-bitnamiapache-1011을-받아-root에-풀기">15</a></li>
+<li><code>--set</code> 키는 values.yaml 경로 그대로 쓴다(<code>service.type=NodePort</code>, <code>service.nodePorts.http=30080</code>). 먼저 <code>helm show values</code>로 키를 찾는다 <span class="badge">12/11</span> <a class="ref" href="notes/15-helm.html#helm-set으로-mywebapp-설치하기">15</a></li>
+<li><code>helm template &lt;이름&gt; &lt;차트&gt; | kubectl apply -f -</code>는 release가 남지 않는다. <code>helm list</code>·<code>upgrade</code>·<code>rollback</code>이 안 되고, 지울 때도 <code>| kubectl delete -f -</code> <span class="badge">12/11</span> <a class="ref" href="notes/15-helm.html#pull만-한-차트를-kubectl로-한꺼번에-적용하기">15</a></li>
+<li>chart version은 차트(YAML 묶음)의 버전, app version은 안에 든 앱의 버전이다. <code>--version</code>으로 고르는 건 chart version <span class="badge">12/11</span> <a class="ref" href="notes/15-helm.html#chart-version-vs-app-version">15</a></li>
 </ol>
 </section>
 
@@ -125,7 +137,7 @@
 <ol>
 <li>주제에 맞는 노트 파일(<code>notes/*.html</code>)을 열어 <code>&lt;section class="part labs" id="labs"&gt;</code> 안에 아래 템플릿을 붙여 넣고 채운다. 비어 있는 노트라면 "아직 없음" 문단을 지운다.</li>
 <li>목차(왼쪽 "이 페이지")에도 보이게 하려면 <code>&lt;nav class="toc"&gt;</code>의 <code>labs</code> 항목 아래에 <code>&lt;li&gt;&lt;a href="#고유-id"&gt;…&lt;/a&gt;&lt;/li&gt;</code>를 추가한다.</li>
-<li>맞는 노트가 없으면 비슷한 노트를 복사해 <code>notes/15-주제.html</code>을 만들고, 이 페이지의 카드와 앞 노트의 "다음" 링크를 고친다.</li>
+<li>맞는 노트가 없으면 비슷한 노트를 복사해 <code>notes/16-주제.html</code>을 만들고, 이 페이지의 카드와 앞 노트의 "다음" 링크를 고친다.</li>
 <li>코드 안의 <code>&lt;</code>, <code>&gt;</code>, <code>&amp;</code>는 <code>&amp;lt;</code>, <code>&amp;gt;</code>, <code>&amp;amp;</code>로 바꿔 쓴다.</li>
 </ol>
 <div class="code" data-lang="html"><pre><code>&lt;article class="lab" id="고유-id"&gt;
@@ -144,6 +156,7 @@
 <section id="업데이트-기록">
 <h2>업데이트 기록</h2>
 <ul class="history">
+<li><strong>2026-12-11</strong>: Notion에 새로 올린 스크린샷 19장과 메모를 정리해 <a href="notes/15-helm.html">15. Helm</a>을 추가함. <a href="notes/11-kubeconfig-rbac.html">11</a>에는 hostname과 current-context의 차이, 지금 터미널이 controlplane인지 확인하는 법을 넣음. 시험 직전 체크리스트에 7개 추가. 새로 들어간 부분에는 <span class="badge">12/11 추가</span> 표시.</li>
 <li><strong>2026-12-08</strong>: Notion에 새로 올린 스크린샷 10장을 정리해 <a href="notes/14-crd.html">14. CRD · 커스텀 리소스</a>를 추가함. <a href="notes/08-service-ingress.html">08</a>에는 Service가 Pod 라벨로 연결되는 원리와 포트 정리를, <a href="notes/06-probe-deployment.html">06</a>에는 카나리 배포 개념과 랩을 넣음. 시험 직전 체크리스트에 7개 추가. 새로 들어간 부분에는 <span class="badge">12/08 추가</span> 표시.</li>
 <li><strong>2026-12-05</strong>: 노트를 Markdown에서 HTML로 옮김. Notion에 새로 올린 스크린샷 10장을 정리해 <a href="notes/12-admission-controller.html">12. Admission Controller · Webhook</a>, <a href="notes/13-api-versions.html">13. API 버전 · alpha API 켜기</a>를 추가하고, 01에 describe vs explain, 04와 11에 연결 링크를 넣음. 새로 들어간 부분에는 <span class="badge">12/05 추가</span> 표시.</li>
 <li><strong>2026-12-04</strong>: Notion Lab 페이지의 스크린샷 67장과 메모로 첫 정리.</li>
