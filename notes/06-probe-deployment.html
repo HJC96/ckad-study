@@ -24,6 +24,7 @@
 <li><a href="#k-get-deploy의-ready-44">k get deploy의 READY 4/4</a></li>
 <li><a href="#배포-전략-strategytype-rollingupdate">배포 전략: StrategyType: RollingUpdate</a></li>
 <li><a href="#-롤아웃할-때-쓰는-명령">💡 롤아웃할 때 쓰는 명령</a></li>
+<li><a href="#롤링-업데이트-maxsurge와-maxunavailable-계산">롤링 업데이트: maxSurge와 maxUnavailable 계산 <span class="dot" title="12/13 추가"></span></a></li>
 <li><a href="#카나리-배포-service-하나-뒤에-deployment-두-개">카나리 배포: Service 하나 뒤에 Deployment 두 개 <span class="dot" title="12/08 추가"></span></a></li>
 </ol>
 </li>
@@ -124,6 +125,22 @@ k get pods -w                                             <span class="c"># 교�
 k rollout status deploy/frontend
 k rollout history deploy/frontend
 k rollout undo deploy/frontend                            <span class="c"># 이전 버전으로 되돌리기</span></code></pre></div>
+</section>
+
+<section class="concept" id="롤링-업데이트-maxsurge와-maxunavailable-계산">
+<h3>롤링 업데이트: maxSurge와 maxUnavailable 계산 <span class="badge">12/13 추가</span></h3>
+<p>Deployment의 Pod 템플릿(env 등)을 바꾸면 <strong>새 Pod를 먼저 띄우고, 새 Pod가 Ready가 되면 옛 Pod를 지운다.</strong> 그래서 replicas가 1이어도 잠깐 Pod가 2개 보인다.</p>
+<div class="code" data-lang="yaml"><pre><code><span class="k">strategy</span>:
+  <span class="k">type</span>: RollingUpdate
+  <span class="k">rollingUpdate</span>:
+    <span class="k">maxSurge</span>: 25%         <span class="c"># replicas 1의 25% → 올림해서 1개까지 더 띄움</span>
+    <span class="k">maxUnavailable</span>: 25%   <span class="c"># 내림해서 0개까지 줄어들 수 있음</span></code></pre></div>
+<ul>
+<li>replicas 1이면 maxSurge는 1(올림), maxUnavailable은 0(내림)이다. 그래서 새 Pod 1개를 더 띄우고, 옛 Pod는 새 Pod가 Ready가 된 뒤에야 지운다.</li>
+<li>Pod 이름 가운데 해시(<code>69f84f4cdc</code>, <code>7ffbffbdfc</code>)가 다르면 다른 ReplicaSet, 즉 다른 버전이다.</li>
+<li>Deployment가 관리하지 않는 Pod(예: 단독 mysql Pod)는 replicas와 관계없다.</li>
+<li>교체 완료 확인: <code>k rollout status deploy &lt;이름&gt;</code>, <code>k get rs</code></li>
+</ul>
 </section>
 
 <section class="concept" id="카나리-배포-service-하나-뒤에-deployment-두-개">

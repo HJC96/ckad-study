@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>17. 트러블슈팅 · etcd · CKAD 오답노트</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/app.js" defer></script>
+</head>
+<body class="note-page">
+<header class="topbar">
+<a class="brand" href="../index.html">CKAD 오답노트</a>
+<span class="crumb">17. 트러블슈팅 · etcd</span>
+<button type="button" class="quiz-toggle" aria-pressed="false" title="오답의 정답과 이유를 흐리게 가린다">정답 가리기</button>
+</header>
+<div class="layout">
+<nav class="toc" aria-label="이 페이지 목차">
+<details open>
+<summary>이 페이지</summary>
+<ol>
+<li><a href="#concepts">개념</a>
+<ol>
+<li><a href="#애플리케이션-연결-트러블슈팅">애플리케이션 연결 트러블슈팅 <span class="dot" title="12/13 추가"></span></a></li>
+<li><a href="#컨트롤-플레인-트러블슈팅">컨트롤 플레인 트러블슈팅 <span class="dot" title="12/13 추가"></span></a></li>
+<li><a href="#crictl-노드의-컨테이너-런타임에-직접-묻기">crictl: 노드의 컨테이너 런타임에 직접 묻기 <span class="dot" title="12/13 추가"></span></a></li>
+<li><a href="#워커-노드-트러블슈팅-kubelet">워커 노드 트러블슈팅: kubelet <span class="dot" title="12/13 추가"></span></a></li>
+<li><a href="#etcd-접속-주소와-포트">etcd 접속 주소와 포트 <span class="dot" title="12/13 추가"></span></a></li>
+</ol>
+</li>
+<li><a href="#labs">🧪 랩 오답</a>
+</li>
+</ol>
+</details>
+</nav>
+<main class="content">
+<header class="page-head">
+<p class="eyebrow">NOTE 17</p>
+<h1>트러블슈팅 · etcd</h1>
+<p class="tldr"><span class="label">한 줄 요약</span>트러블슈팅은 <strong>그림(기대 상태)과 <code>k get</code>·<code>k describe</code>(실제 상태)를 연결 고리 단위로 비교</strong>하는 일이다. 컨트롤 플레인 컴포넌트는 static pod라 <code>/etc/kubernetes/manifests</code>의 파일을 고치고, kubelet은 systemd 서비스라 <code>systemctl</code>·<code>journalctl</code>로 보고 설정을 고친 뒤 재시작한다. etcd에 접근하는 클라이언트 포트는 <strong>2379</strong>다.</p>
+</header>
+
+<section class="part concepts" id="concepts">
+<h2>개념</h2>
+<section class="concept" id="애플리케이션-연결-트러블슈팅">
+<h3>애플리케이션 연결 트러블슈팅 <span class="badge">12/13 추가</span></h3>
+<p>요청 경로를 따라가며 리소스 사이의 연결 고리가 <strong>아키텍처 그림(기대 상태)과 실제 상태에서 같은지</strong> 비교한다. 그림은 정답이고, <code>k get</code>·<code>k describe</code> 결과가 실제다.</p>
+<p>2-tier 실습 앱의 경로:</p>
+<ol>
+<li>사용자 → web-service (nodePort 30081 → 8080)</li>
+<li>web-service → webapp-mysql Pod (8080)</li>
+<li>webapp-mysql → mysql-service (3306)</li>
+<li>mysql-service → mysql Pod (3306)</li>
+</ol>
+<div class="table-wrap"><table>
+<thead><tr><th>비교할 짝 A</th><th>짝 B</th><th>어긋났을 때 증상</th></tr></thead>
+<tbody>
+<tr><td>Deployment env의 <code>DB_Host</code></td><td>Service 이름</td><td>이름을 못 찾음 (unknown host)</td></tr>
+<tr><td>Service <code>selector</code></td><td>Pod <code>labels</code></td><td>Endpoints가 <code>&lt;none&gt;</code></td></tr>
+<tr><td>Service <code>targetPort</code></td><td>컨테이너가 실제로 듣는 포트</td><td>연결 거부</td></tr>
+<tr><td>Service <code>nodePort</code></td><td>외부 접속 주소</td><td>브라우저에서 접속 안 됨</td></tr>
+<tr><td><code>DB_User</code>·<code>DB_Password</code></td><td>mysql Pod의 계정 설정(env)</td><td>Access denied</td></tr>
+</tbody>
+</table></div>
+<ul>
+<li>어느 쪽을 고쳐도 된다. 그림이 기준이니 보통 실제 리소스를 그림에 맞춘다.</li>
+<li class="warn">⚠️ Service 이름은 수정할 수 없다. <code>k get svc &lt;이름&gt; -o yaml &gt; svc.yaml</code>로 뽑아 이름을 바꾸고, 기존 Service를 지운 뒤 <code>k apply</code>한다.</li>
+<li>Deployment의 env를 <code>k edit deploy</code>로 바꾸면 Pod가 새로 뜬다 → <a href="06-probe-deployment.html#롤링-업데이트-maxsurge와-maxunavailable-계산">06. 롤링 업데이트</a></li>
+<li>문제가 여러 개일 수 있다. 하나를 고친 뒤 다시 확인하고 다음 고리로 넘어간다.</li>
+</ul>
+<div class="table-wrap"><table>
+<thead><tr><th>궁금한 것</th><th>명령어</th></tr></thead>
+<tbody>
+<tr><td>앱이 내는 에러</td><td><code>k logs deploy/webapp-mysql -n alpha</code></td></tr>
+<tr><td>Pod가 왜 안 뜨나</td><td><code>k describe pod &lt;이름&gt;</code>, <code>k get events --sort-by=.lastTimestamp</code></td></tr>
+<tr><td>Service가 Pod를 찾았나</td><td><code>k get endpoints</code></td></tr>
+<tr><td>그 이름이 있나</td><td>임시 Pod에서 <code>nslookup mysql-service</code></td></tr>
+<tr><td>그 포트로 연결되나</td><td>임시 Pod에서 <code>nc -zv mysql-service 3306</code></td></tr>
+<tr><td>화면이 정상인가</td><td>노드에서 <code>curl http://localhost:30081</code></td></tr>
+</tbody>
+</table></div>
+<div class="code" data-lang="bash"><pre><code>k config set-context --current --namespace=alpha   <span class="c"># 네임스페이스 고정</span>
+k run tmp --rm -it --image=busybox -- sh           <span class="c"># 임시 Pod (exit하면 삭제)</span></code></pre></div>
+<h4 id="deployment와-service의-역할">Deployment와 Service의 역할</h4>
+<div class="table-wrap"><table>
+<thead><tr><th></th><th>Deployment</th><th>Service</th></tr></thead>
+<tbody>
+<tr><td>질문</td><td>어떤 Pod를 어떻게 실행할까?</td><td>그 Pod에 어떻게 찾아갈까?</td></tr>
+<tr><td>포트</td><td><code>containerPort</code>: 앱이 듣는 포트 표시</td><td><code>port</code> → <code>targetPort</code>: 받은 요청을 Pod의 어느 포트로 보낼지</td></tr>
+<tr><td>접속 대상</td><td>env의 <code>DB_Host</code>: 앱이 접속할 주소 (Service 이름)</td><td>고정 이름과 ClusterIP 제공</td></tr>
+</tbody>
+</table></div>
+<ul>
+<li>Pod IP는 다시 만들어질 때마다 바뀐다. 그래서 앱 설정에는 IP 대신 Service 이름을 적는다.</li>
+<li><code>containerPort</code>는 대부분 표시용이다. 연결에서 중요한 것은 Service의 <code>targetPort</code>가 앱이 실제로 듣는 포트와 같은지다 → <a href="08-service-ingress.html#포트는-어디에-적나-containerport-vs-porttargetport">08. 포트는 어디에 적나</a></li>
+</ul>
+</section>
+
+<section class="concept" id="컨트롤-플레인-트러블슈팅">
+<h3>컨트롤 플레인 트러블슈팅 <span class="badge">12/13 추가</span></h3>
+<p>kube-apiserver, kube-scheduler, kube-controller-manager, etcd는 <strong>static pod</strong>다. kubelet이 <code>/etc/kubernetes/manifests</code>의 파일을 읽어 띄우므로, 수정도 그 파일로 한다.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>죽은 컴포넌트</th><th>증상</th></tr></thead>
+<tbody>
+<tr><td>kube-scheduler</td><td>새 Pod가 Pending (노드 배정 안 됨)</td></tr>
+<tr><td>kube-controller-manager</td><td>Deployment를 scale해도 Pod 수가 안 바뀜</td></tr>
+<tr><td>kube-apiserver</td><td><code>kubectl</code> 명령이 전부 실패</td></tr>
+<tr><td>etcd</td><td>API 서버도 같이 이상해짐</td></tr>
+</tbody>
+</table></div>
+<h4 id="진단-순서">진단 순서</h4>
+<ol>
+<li><code>k get pods -n kube-system</code>(또는 <code>crictl ps -a</code>)으로 CrashLoopBackOff인 컴포넌트를 찾는다.</li>
+<li>원인 메시지를 본다. 컨테이너가 시작조차 못 했으면(StartError) 로그가 없고 <code>k describe pod</code>의 Last State → Message에만 남는다. 시작 후 죽었으면 <code>crictl logs &lt;ID&gt;</code> 또는 <code>k logs &lt;Pod&gt; -n kube-system</code>.</li>
+<li>에러에 나온 특이한 문자열로 매니페스트를 grep한다.</li>
+<li>매니페스트를 고치고 저장한다. kubelet이 최대 1분 안에 Pod를 다시 만든다.</li>
+</ol>
+<div class="code" data-lang="bash"><pre><code>k describe pod kube-scheduler-controlplane -n kube-system \
+  | grep -A10 -i "last state"
+crictl ps -a | grep controller   <span class="c"># 최신 컨테이너 ID</span>
+crictl logs &lt;컨테이너ID&gt;
+grep -rn "XXXX" /etc/kubernetes/manifests/
+k get pods -n kube-system -w     <span class="c"># 1/1 Running 확인</span></code></pre></div>
+<h4 id="실습에서-본-에러">실습에서 본 에러</h4>
+<div class="table-wrap"><table>
+<thead><tr><th>실습에서 본 에러</th><th>원인</th><th>고친 곳</th></tr></thead>
+<tbody>
+<tr><td><code>exec: "kube-schedulerrrr": executable file not found in $PATH</code></td><td>실행 파일 이름 오타</td><td><code>command</code> 첫 줄 → <code>kube-scheduler</code></td></tr>
+<tr><td><code>stat /etc/kubernetes/controller-manager-XXXX.conf: no such file or directory</code></td><td>kubeconfig 경로 오타</td><td><code>--kubeconfig</code> → <code>/etc/kubernetes/controller-manager.conf</code></td></tr>
+<tr><td><code>open /etc/kubernetes/pki/ca.crt: no such file or directory</code> (노드에는 파일 있음)</td><td>인증서 폴더를 연결하는 볼륨 경로가 틀림</td><td><code>k8s-certs</code> 볼륨의 <code>hostPath.path</code> → <code>/etc/kubernetes/pki</code></td></tr>
+</tbody>
+</table></div>
+<ul>
+<li class="warn">⚠️ 에러 메시지의 경로는 <strong>컨테이너 안 기준</strong>이다. 노드에 파일이 있는데 못 읽으면 <code>volumes</code>(hostPath)와 <code>volumeMounts</code>가 그 경로를 연결하는지 본다.</li>
+<li><code>volumes</code> 항목은 <code>- hostPath:</code>로 시작해 <code>name:</code>으로 끝난다. <code>name: k8s-certs</code> 바로 위의 <code>path</code>가 그 볼륨의 경로다.</li>
+</ul>
+<p class="tip">💡 kubeadm이 만든 매니페스트에서는 이렇게 생겼다.</p>
+<div class="code" data-lang="yaml"><pre><code><span class="k">volumes</span>:
+- <span class="k">hostPath</span>:
+    <span class="k">path</span>: /etc/kubernetes/pki   <span class="n">← 이 path가</span>
+    <span class="k">type</span>: DirectoryOrCreate
+  <span class="k">name</span>: k8s-certs               <span class="n">← 이 볼륨(k8s-certs)의 경로</span></code></pre></div>
+<ul>
+<li>정상인 컴포넌트와 비교하면 빠르다: <code>grep -A3 k8s-certs kube-apiserver.yaml kube-controller-manager.yaml</code></li>
+<li>실제 파일이 있는지는 <code>ls /etc/kubernetes/*.conf</code>, <code>ls /etc/kubernetes/pki/</code>로 확인한다. 파일이 있으면 설정을, 없으면 파일을 고친다.</li>
+<li class="warn">⚠️ static pod는 <code>k edit</code>로 고쳐도 반영되지 않는다. <code>kubectl</code>에 보이는 것은 mirror pod일 뿐이다.</li>
+<li>백업 파일은 <code>/etc/kubernetes/manifests</code> 밖에 둔다. 폴더 안의 yaml은 전부 Pod로 뜨려고 한다 → <a href="13-api-versions.html#alpha-api-켜기---runtime-config">13. alpha API 켜기</a></li>
+</ul>
+</section>
+
+<section class="concept" id="crictl-노드의-컨테이너-런타임에-직접-묻기">
+<h3>crictl: 노드의 컨테이너 런타임에 직접 묻기 <span class="badge">12/13 추가</span></h3>
+<p>crictl은 노드의 컨테이너 런타임(containerd)에 직접 묻는 도구다. <strong>API 서버가 죽어 <code>kubectl</code>이 안 될 때도 동작한다.</strong></p>
+<div class="table-wrap"><table>
+<thead><tr><th></th><th>kubectl</th><th>crictl</th></tr></thead>
+<tbody>
+<tr><td>묻는 대상</td><td>API 서버</td><td>노드의 컨테이너 런타임</td></tr>
+<tr><td>범위</td><td>클러스터 전체</td><td>접속한 노드 하나</td></tr>
+<tr><td>단위</td><td>Pod, Deployment, Service 등</td><td>컨테이너, Pod 샌드박스, 이미지</td></tr>
+<tr><td>API 서버가 죽으면</td><td>동작 안 함</td><td>동작함</td></tr>
+</tbody>
+</table></div>
+<div class="table-wrap"><table>
+<thead><tr><th>crictl 명령어</th><th>하는 일</th></tr></thead>
+<tbody>
+<tr><td><code>crictl ps</code> / <code>crictl ps -a</code></td><td>실행 중 / 종료된 것까지 컨테이너 목록</td></tr>
+<tr><td><code>crictl logs &lt;ID&gt;</code></td><td>컨테이너 로그 (<code>--tail 20</code>으로 마지막 줄만)</td></tr>
+<tr><td><code>crictl pods</code></td><td>Pod 목록</td></tr>
+<tr><td><code>crictl inspect &lt;ID&gt;</code></td><td>컨테이너 상세 정보 (JSON)</td></tr>
+<tr><td><code>crictl images</code></td><td>노드에 받은 이미지</td></tr>
+</tbody>
+</table></div>
+<ul>
+<li class="warn">⚠️ 컨테이너 ID는 재시작할 때마다 바뀐다. 예전 ID로 <code>crictl logs</code>를 하면 <code>not found</code>가 나온다. <code>crictl ps -a</code>로 최신 ID를 다시 본다.</li>
+<li>Pod 하나에 컨테이너가 여럿이면 여러 줄로 나온다 (예: flannel의 <code>install-cni</code>, <code>kube-flannel</code>).</li>
+<li>런타임이 containerd라서 <code>docker ps</code>로는 쿠버네티스 컨테이너가 보이지 않는다.</li>
+</ul>
+</section>
+
+<section class="concept" id="워커-노드-트러블슈팅-kubelet">
+<h3>워커 노드 트러블슈팅: kubelet <span class="badge">12/13 추가</span></h3>
+<p>kubelet은 Pod가 아니라 <strong>노드의 systemd 서비스</strong>다. 노드가 NotReady면 그 노드에 접속(<code>ssh node01</code>)해서 <code>systemctl</code>로 상태를, <code>journalctl</code>로 로그를 본다.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>컴포넌트</th><th>정체</th><th>상태 확인</th><th>로그</th><th>설정 수정</th></tr></thead>
+<tbody>
+<tr><td>apiserver, scheduler, controller-manager, etcd</td><td>static pod</td><td><code>crictl ps -a</code>, <code>k get pod -n kube-system</code></td><td><code>crictl logs</code>, <code>k logs</code></td><td><code>/etc/kubernetes/manifests/*.yaml</code> (자동 반영)</td></tr>
+<tr><td>kubelet</td><td>systemd 서비스</td><td><code>systemctl status kubelet</code></td><td><code>journalctl -u kubelet</code></td><td>설정 파일 수정 후 <code>systemctl restart kubelet</code></td></tr>
+</tbody>
+</table></div>
+<p><code>systemctl status kubelet</code>에서 볼 곳:</p>
+<ul>
+<li><code>Loaded</code> 줄의 <code>enabled</code>/<code>disabled</code>: 부팅 시 자동 시작 여부</li>
+<li><code>Active</code> 줄: 지금 상태 (아래 표)</li>
+<li>아래쪽 최근 로그 몇 줄: <code>Stopped</code>면 누가 멈춘 것, <code>status=1/FAILURE</code>면 에러로 죽은 것</li>
+</ul>
+<div class="table-wrap"><table>
+<thead><tr><th>Active 값</th><th>뜻</th><th>할 일</th></tr></thead>
+<tbody>
+<tr><td><code>active (running)</code></td><td>정상 동작</td><td>그래도 NotReady면 다른 원인</td></tr>
+<tr><td><code>inactive (dead)</code></td><td>멈춰 있음</td><td><code>systemctl start kubelet</code>, <code>systemctl enable kubelet</code></td></tr>
+<tr><td><code>activating (auto-restart)</code></td><td>시작하자마자 죽고 재시작 반복</td><td>로그에서 에러 확인 후 설정 수정</td></tr>
+<tr><td><code>failed</code></td><td>여러 번 실패해 멈춤</td><td>원인을 고친 뒤 <code>systemctl restart kubelet</code></td></tr>
+</tbody>
+</table></div>
+<div class="code" data-lang="bash"><pre><code>systemctl status kubelet
+journalctl -u kubelet --no-pager | tail -20
+journalctl -u kubelet -f   <span class="c"># 실시간</span></code></pre></div>
+<ul>
+<li>로그가 <code>Eviction manager: monitoring loop exiting err="context canceled"</code>로 끝나고 이후 기록이 없으면, 에러가 아니라 kubelet이 <strong>종료 신호를 받고 멈춘 것</strong>이다.</li>
+<li>실습 로그에 5분마다 반복된 <code>Failed to get disk map ... md0</code> 경고는 노드가 Ready이던 동안에도 나왔다. NotReady의 원인이 아니었다.</li>
+</ul>
+<h4 id="kubelet-설정-파일">kubelet 설정 파일</h4>
+<div class="table-wrap"><table>
+<thead><tr><th>파일</th><th>내용</th></tr></thead>
+<tbody>
+<tr><td><code>/var/lib/kubelet/config.yaml</code></td><td>kubelet 동작 설정 (<code>clientCAFile</code>, cgroup 드라이버, static pod 경로 등)</td></tr>
+<tr><td><code>/etc/kubernetes/kubelet.conf</code></td><td>API 서버 접속 정보 (<code>server:</code> 주소·포트, 인증서)</td></tr>
+</tbody>
+</table></div>
+<p>설정 오류 예시 (실제 메시지는 journalctl로 확인):</p>
+<div class="table-wrap"><table>
+<thead><tr><th>메시지 예</th><th>고칠 곳</th></tr></thead>
+<tbody>
+<tr><td><code>unable to load client CA file ...: no such file or directory</code></td><td><code>config.yaml</code>의 <code>clientCAFile</code> (보통 <code>/etc/kubernetes/pki/ca.crt</code>)</td></tr>
+<tr><td><code>dial tcp &lt;IP&gt;:&lt;포트&gt;: connect: connection refused</code></td><td><code>kubelet.conf</code>의 <code>server:</code> 포트 (API 서버는 보통 6443)</td></tr>
+</tbody>
+</table></div>
+<ul>
+<li>에러에 나온 문자열로 두 파일을 grep한다: <code>grep -n "&lt;문자열&gt;" /var/lib/kubelet/config.yaml /etc/kubernetes/kubelet.conf</code></li>
+<li class="warn">⚠️ kubelet 설정 파일은 static pod 매니페스트와 달리 <strong>자동으로 다시 읽지 않는다.</strong> 고친 뒤 반드시 <code>systemctl restart kubelet</code>을 한다.</li>
+<li>마지막에 controlplane에서 <code>k get nodes</code>로 Ready를 확인한다.</li>
+</ul>
+</section>
+
+<section class="concept" id="etcd-접속-주소와-포트">
+<h3>etcd 접속 주소와 포트 <span class="badge">12/13 추가</span></h3>
+<p>controlplane 노드에서 etcd는 <code>https://127.0.0.1:2379</code>로 접근한다. 클라이언트용 포트는 <strong>2379</strong>, etcd 멤버끼리 통신하는 포트는 2380이다.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>포트</th><th>용도</th><th>관련 플래그</th></tr></thead>
+<tbody>
+<tr><td>2379</td><td>클라이언트(API 서버, etcdctl) 접속</td><td><code>--listen-client-urls</code>, <code>--advertise-client-urls</code></td></tr>
+<tr><td>2380</td><td>etcd 멤버끼리 데이터 동기화(peer)</td><td><code>--listen-peer-urls</code>, <code>--initial-advertise-peer-urls</code></td></tr>
+<tr><td>2381</td><td>메트릭·헬스 체크(probe)</td><td><code>--listen-metrics-urls</code></td></tr>
+</tbody>
+</table></div>
+<ul>
+<li>"etcd에 접근하는 주소"를 물으면 클라이언트 입장이므로 2379다. 2380이 붙은 보기는 바로 지운다.</li>
+<li>실습 출력의 <code>--listen-client-urls=https://127.0.0.1:2379,https://10.244.162.180:2379</code>는 etcd가 요청을 받는 주소가 두 개라는 뜻이다.</li>
+<li>etcd는 static pod이고 호스트 네트워크를 쓴다. 그래서 Pod IP가 곧 노드 IP이고, 노드 안에서는 127.0.0.1로 접근된다.</li>
+<li class="warn">⚠️ 10.96.0.1은 보통 <code>kubernetes</code> Service(API 서버)의 ClusterIP다. etcd가 아니다. Service 대역은 클러스터마다 달라서 다른 실습 클러스터에서는 172.20.0.1이었다.</li>
+</ul>
+<p>설정은 매니페스트에서 바로 찾는다.</p>
+<div class="code" data-lang="bash"><pre><code>grep listen-client /etc/kubernetes/manifests/etcd.yaml
+grep etcd-servers /etc/kubernetes/manifests/kube-apiserver.yaml
+<span class="c"># ↑ API 서버가 붙는 etcd 주소</span></code></pre></div>
+<p>etcd 백업 문제에서는 이 주소와 인증서 경로를 그대로 쓴다.</p>
+<div class="code" data-lang="bash"><pre><code>ETCDCTL_API=3 etcdctl snapshot save /opt/backup.db \
+  --endpoints=https://127.0.0.1:2379 \
+  --cacert=/etc/kubernetes/pki/etcd/ca.crt \
+  --cert=/etc/kubernetes/pki/etcd/server.crt \
+  --key=/etc/kubernetes/pki/etcd/server.key</code></pre></div>
+<div class="table-wrap"><table>
+<thead><tr><th>etcdctl 옵션</th><th>etcd 매니페스트에서 가져올 플래그</th></tr></thead>
+<tbody>
+<tr><td><code>--endpoints</code></td><td><code>--listen-client-urls</code> (127.0.0.1 쪽)</td></tr>
+<tr><td><code>--cacert</code></td><td><code>--trusted-ca-file</code></td></tr>
+<tr><td><code>--cert</code></td><td><code>--cert-file</code></td></tr>
+<tr><td><code>--key</code></td><td><code>--key-file</code></td></tr>
+</tbody>
+</table></div>
+</section>
+</section>
+
+<section class="part labs" id="labs">
+<h2>🧪 랩 오답</h2>
+<p>아직 없음. 새 오답은 <a href="../index.html#오답-추가하는-법">템플릿</a>대로 여기에 추가.</p>
+</section>
+
+<nav class="pager">
+<a class="prev" href="16-kustomize.html"><span>← 이전</span>16. Kustomize</a>
+<a class="next" href="../index.html"><span>다음 →</span>목차로</a>
+</nav>
+</main>
+</div>
+</body>
+</html>

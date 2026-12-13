@@ -24,6 +24,8 @@
 <li><a href="#정책은-화이트리스트">정책은 화이트리스트</a></li>
 <li><a href="#ping의-함정">ping의 함정</a></li>
 <li><a href="#-덧붙임-fromto-안의-and-vs-or-단골-함정">💡 덧붙임: from/to 안의 AND vs OR (단골 함정)</a></li>
+<li><a href="#networkpolicy-기본-동작과-describe-읽기">NetworkPolicy 기본 동작과 describe 읽기 <span class="dot" title="12/13 추가"></span></a></li>
+<li><a href="#service와-networkpolicy의-차이">Service와 NetworkPolicy의 차이 <span class="dot" title="12/13 추가"></span></a></li>
 </ol>
 </li>
 <li><a href="#labs">🧪 랩 오답</a>
@@ -98,6 +100,94 @@ external ──무엇이든───▶ payroll   ❌  (From 조건에 안 맞�
       <span class="k">matchLabels</span>: {team: a}
   - <span class="k">podSelector</span>:
       <span class="k">matchLabels</span>: {app: web}</code></pre></div>
+</section>
+
+<section class="concept" id="networkpolicy-기본-동작과-describe-읽기">
+<h3>NetworkPolicy 기본 동작과 describe 읽기 <span class="badge">12/13 추가</span></h3>
+<p>NetworkPolicy는 Pod 라벨로 대상을 골라 들어오는(ingress)·나가는(egress) 트래픽을 허용 목록으로 제한한다. <strong>정책이 선택하지 않은 Pod는 모든 트래픽이 허용된다.</strong></p>
+<ul>
+<li>정책이 Pod를 선택하면, <code>policyTypes</code>에 적힌 방향으로는 허용 목록에 없는 트래픽이 모두 차단된다.</li>
+<li>ping은 ICMP라서 TCP 8080만 허용한 규칙에 해당하지 않는다 → <a href="#ping의-함정">ping의 함정</a></li>
+<li>축약형은 <code>netpol</code>이다(<code>k get network</code>가 아니다). <code>k create</code>로 만들 수 없어 YAML로 쓴다.</li>
+<li class="warn">⚠️ CNI 플러그인이 지원해야 동작한다. Calico·Cilium은 지원하고, Flannel은 지원하지 않아 정책을 만들어도 차단되지 않는다.</li>
+</ul>
+<p><code>k describe netpol</code> 읽는 법:</p>
+<div class="code"><pre><code>PodSelector:     name=payroll    <span class="n">← 보호 대상: payroll Pod</span>
+Allowing ingress traffic:        <span class="n">← 들어오는 트래픽 중 허용하는 것</span>
+  To Port: 8080/TCP              <span class="n">← 포트 8080/TCP로만</span>
+  From:
+    PodSelector: name=internal   <span class="n">← internal Pod에서 온 것만</span>
+Not affecting egress traffic     <span class="n">← 나가는 트래픽은 이 정책과 무관</span>
+Policy Types: Ingress</code></pre></div>
+<h4 id="규칙끼리는-or-한-규칙-안은-and">규칙끼리는 OR, 한 규칙 안은 AND</h4>
+<div class="table-wrap"><table>
+<thead><tr><th>구조</th><th>의미</th></tr></thead>
+<tbody>
+<tr><td>규칙(<code>- to:</code> / <code>- from:</code> 항목)끼리</td><td>OR: 하나만 맞으면 허용</td></tr>
+<tr><td>한 규칙 안의 <code>to</code>와 <code>ports</code></td><td>AND: 둘 다 맞아야 허용</td></tr>
+<tr><td><code>to</code> 생략</td><td>목적지 제한 없음</td></tr>
+<tr><td><code>policyTypes</code>에 Ingress 없음</td><td>들어오는 트래픽은 건드리지 않음</td></tr>
+<tr><td><code>ingress: [{}]</code></td><td>들어오는 트래픽 모두 허용</td></tr>
+</tbody>
+</table></div>
+<p><code>from</code>/<code>to</code> 안에서 selector 두 개를 한 항목에 쓰느냐 나눠 쓰느냐의 차이는 위 <a href="#-덧붙임-fromto-안의-and-vs-or-단골-함정">AND vs OR</a>.</p>
+<p>internal Pod에서 payroll(8080), mysql(3306), DNS(53)로만 나가게 하는 정책을 규칙 단위로 보면 이렇다. <span class="muted">(아래 <a href="#networkpolicy-internal-pod의-egress-정책--내가-쓴-yaml에서-틀린-곳-3군데">랩 오답</a>의 정답과 같은 정책)</span></p>
+<div class="code" data-lang="yaml"><pre><code><span class="k">apiVersion</span>: networking.k8s.io/v1
+<span class="k">kind</span>: NetworkPolicy
+<span class="k">metadata</span>:
+  <span class="k">name</span>: internal-policy
+  <span class="k">namespace</span>: default
+<span class="k">spec</span>:
+  <span class="k">podSelector</span>:
+    <span class="k">matchLabels</span>:
+      <span class="k">name</span>: internal
+  <span class="k">policyTypes</span>:
+  - Egress
+  <span class="k">egress</span>:
+  - <span class="k">to</span>:                 <span class="c"># 규칙 1: payroll 8080</span>
+    - <span class="k">podSelector</span>:
+        <span class="k">matchLabels</span>:
+          <span class="k">name</span>: payroll
+    <span class="k">ports</span>:              <span class="c"># to와 같은 항목 안 → AND</span>
+    - <span class="k">protocol</span>: TCP
+      <span class="k">port</span>: 8080
+  - <span class="k">to</span>:                 <span class="c"># 규칙 2: mysql 3306</span>
+    - <span class="k">podSelector</span>:
+        <span class="k">matchLabels</span>:
+          <span class="k">name</span>: mysql   <span class="c"># 실제 라벨은 --show-labels로 확인</span>
+    <span class="k">ports</span>:
+    - <span class="k">protocol</span>: TCP
+      <span class="k">port</span>: 3306
+  - <span class="k">ports</span>:              <span class="c"># 규칙 3: DNS (to 없음 → 모든 목적지)</span>
+    - <span class="k">protocol</span>: TCP
+      <span class="k">port</span>: 53
+    - <span class="k">protocol</span>: UDP
+      <span class="k">port</span>: 53</code></pre></div>
+<ul>
+<li>NetworkPolicy는 Service가 아니라 <strong>Pod 라벨</strong>로 고른다. 라벨은 <code>k get svc payroll-service db-service -o wide</code>(SELECTOR 열)나 <code>k get pods --show-labels</code>로 확인한다.</li>
+<li>DNS(53) 규칙이 없으면 <code>payroll-service</code> 같은 이름을 IP로 바꾸지 못해, 허용한 곳에도 이름으로는 접속할 수 없다.</li>
+</ul>
+</section>
+
+<section class="concept" id="service와-networkpolicy의-차이">
+<h3>Service와 NetworkPolicy의 차이 <span class="badge">12/13 추가</span></h3>
+<p>Service는 Pod로 가는 <strong>길(주소)</strong>을 만들고, NetworkPolicy는 그 길을 <strong>지나갈 수 있는지</strong> 정한다. 둘은 서로 독립적이다.</p>
+<div class="table-wrap"><table>
+<thead><tr><th></th><th>Service</th><th>NetworkPolicy</th></tr></thead>
+<tbody>
+<tr><td>질문</td><td>어디로 보낼까?</td><td>보내도 되나?</td></tr>
+<tr><td>만들어 주는 것</td><td>고정 IP(ClusterIP), DNS 이름, 로드밸런싱</td><td>방화벽 규칙</td></tr>
+<tr><td>라벨 사용</td><td><code>selector</code>: 트래픽을 받을 Pod</td><td><code>podSelector</code>: 적용 대상, <code>from</code>/<code>to</code>: 상대</td></tr>
+<tr><td>없으면</td><td>바뀌는 Pod IP로만 접근</td><td>모든 트래픽 허용</td></tr>
+<tr><td>동작 주체</td><td>kube-proxy</td><td>CNI 플러그인</td></tr>
+</tbody>
+</table></div>
+<p>internal Pod가 <code>payroll-service:8080</code>에 접속할 때의 순서:</p>
+<ol>
+<li>DNS가 <code>payroll-service</code>를 ClusterIP로 바꾼다. egress 53이 허용돼야 한다.</li>
+<li>Service가 ClusterIP:8080을 payroll Pod IP:8080으로 전달한다.</li>
+<li>NetworkPolicy가 Pod 기준으로 internal → payroll TCP 8080을 허용하는지 확인한다.</li>
+</ol>
 </section>
 </section>
 
