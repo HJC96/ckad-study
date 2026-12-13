@@ -15,5 +15,5 @@ open index.html
 | 경로 | 내용 |
 |---|---|
 | `index.html` | 노트 목록, 시험 직전 체크리스트, 다시 볼 것, 오답 추가하는 법, 업데이트 기록 |
-| `notes/` | 주제별 노트 16개 (01 kubectl ~ 16 Kustomize) |
+| `notes/` | 주제별 노트 17개 (01 kubectl ~ 17 트러블슈팅 · etcd) |
 | `assets/` | 공통 스타일(`style.css`)과 코드 복사·정답 가리기 스크립트(`app.js`) |

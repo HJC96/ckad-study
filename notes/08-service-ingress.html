@@ -24,6 +24,7 @@
 <li><a href="#service는-pod의-라벨로-연결된다">Service는 Pod의 라벨로 연결된다 <span class="dot" title="12/08 추가"></span></a></li>
 <li><a href="#연결-정보가-service-쪽에-있는-이유">연결 정보가 Service 쪽에 있는 이유 <span class="dot" title="12/08 추가"></span></a></li>
 <li><a href="#포트는-어디에-적나-containerport-vs-porttargetport">포트는 어디에 적나: containerPort vs port/targetPort <span class="dot" title="12/08 추가"></span></a></li>
+<li><a href="#service-타입-clusterip-vs-nodeport">Service 타입: ClusterIP vs NodePort <span class="dot" title="12/13 추가"></span></a></li>
 <li><a href="#ingress-리소스-kind-ingress">Ingress 리소스 (kind: Ingress)</a></li>
 <li><a href="#ingress-controller">Ingress Controller</a></li>
 <li><a href="#rewrite-target">rewrite-target</a></li>
@@ -209,6 +210,51 @@ Service    = 앱으로 가는 입구  → "어디로 보낼지"는 입구가 알
 <p>포트를 여는 건 <strong>앱 자신</strong>이다. Spring Boot는 <code>server.port=8080</code> 설정대로 8080에서 듣고, Kubernetes가 열어 주는 게 아니다. 그래서 <code>containerPort</code>를 안 쓰거나 다른 번호를 써도 앱은 8080에서 응답한다. Dockerfile의 <code>EXPOSE</code>가 문서용인 것과 같다.</p>
 <ul>
 <li class="tip">💡 예외: Service의 <code>targetPort</code>에 숫자 대신 <strong>이름</strong>(예: <code>targetPort: http</code>)을 쓰면, Pod의 <code>ports</code>에 그 <code>name</code>을 가진 <code>containerPort</code>가 있어야 한다. 이때는 메모가 아니라 실제로 쓰인다.</li>
+</ul>
+</section>
+
+<section class="concept" id="service-타입-clusterip-vs-nodeport">
+<h3>Service 타입: ClusterIP vs NodePort <span class="badge">12/13 추가</span></h3>
+<p>ClusterIP는 <strong>클러스터 안에서만</strong> 접근된다. NodePort는 ClusterIP에 더해 <strong>모든 노드의 포트를 외부에</strong> 연다.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>항목</th><th>ClusterIP</th><th>NodePort</th></tr></thead>
+<tbody>
+<tr><td>접근 범위</td><td>클러스터 내부만</td><td>내부 + 외부(노드 IP 경유)</td></tr>
+<tr><td>접근 주소</td><td><code>ClusterIP:port</code>, Service DNS 이름</td><td>왼쪽 주소 + <code>&lt;노드IP&gt;:&lt;nodePort&gt;</code></td></tr>
+<tr><td>포트 범위</td><td>제한 없음</td><td>nodePort 기본 30000–32767</td></tr>
+<tr><td>기본값</td><td><code>type</code>을 생략하면 이 타입</td><td>직접 지정해야 함</td></tr>
+<tr><td>주 용도</td><td>Service끼리 내부 통신</td><td>테스트, 외부 LB 없이 간단히 노출</td></tr>
+</tbody>
+</table></div>
+<p>포트는 세 종류다.</p>
+<ul>
+<li><code>port</code>: Service(ClusterIP)가 받는 포트</li>
+<li><code>targetPort</code>: Pod 컨테이너의 포트</li>
+<li><code>nodePort</code>: 각 노드에 열리는 포트</li>
+</ul>
+<p><code>k get svc</code> 출력의 <code>80:30082/TCP</code>는 port 80, nodePort 30082라는 뜻이다. targetPort는 <code>get</code>에 안 나오므로 <code>k describe svc &lt;이름&gt;</code>으로 확인한다.</p>
+<p>NodePort의 트래픽 흐름:</p>
+<ol>
+<li>외부에서 <code>&lt;아무 노드IP&gt;:30082</code>로 요청</li>
+<li>kube-proxy 규칙이 <code>ClusterIP:80</code>으로 전달</li>
+<li>Service가 Pod의 <code>targetPort</code>로 전달</li>
+</ol>
+<p>NodePort Service도 ClusterIP를 받는다. 포함 관계는 <strong>LoadBalancer ⊃ NodePort ⊃ ClusterIP</strong>다.</p>
+<div class="code" data-lang="yaml"><pre><code><span class="k">apiVersion</span>: v1
+<span class="k">kind</span>: Service
+<span class="k">metadata</span>:
+  <span class="k">name</span>: blue-service
+<span class="k">spec</span>:
+  <span class="k">type</span>: NodePort
+  <span class="k">selector</span>:
+    <span class="k">app</span>: blue
+  <span class="k">ports</span>:
+  - <span class="k">port</span>: 80           <span class="c"># Service 포트</span>
+    <span class="k">targetPort</span>: 8080   <span class="c"># Pod 컨테이너 포트 (예시 값)</span>
+    <span class="k">nodePort</span>: 30082    <span class="c"># 생략하면 범위 안에서 자동 할당</span></code></pre></div>
+<ul>
+<li class="warn">⚠️ <code>k expose ... --type=NodePort</code>에는 nodePort를 지정하는 옵션이 없다. 번호가 정해져 있으면 <code>--dry-run=client -o yaml</code>로 YAML을 뽑아 <code>nodePort</code>를 추가한다.</li>
+<li><code>k create service nodeport &lt;이름&gt; --tcp=80:8080 --node-port=30082</code>는 번호를 지정할 수 있다. 단, selector가 <code>app=&lt;이름&gt;</code>으로 만들어지니 Pod 라벨과 맞는지 확인한다.</li>
 </ul>
 </section>
 

@@ -24,6 +24,7 @@
 <li><a href="#crd-yaml-구조">CRD YAML 구조 <span class="dot" title="12/08 추가"></span></a></li>
 <li><a href="#scope-namespaced-vs-cluster">scope: Namespaced vs Cluster <span class="dot" title="12/08 추가"></span></a></li>
 <li><a href="#k-get-all에-cr이-안-나오는-이유">k get all에 CR이 안 나오는 이유 <span class="dot" title="12/08 추가"></span></a></li>
+<li><a href="#crd-조회-명령-describe-crd-vs-describe-pluralgroup">CRD 조회 명령: describe crd vs describe &lt;plural&gt;.&lt;group&gt; <span class="dot" title="12/13 추가"></span></a></li>
 </ol>
 </li>
 <li><a href="#labs">🧪 랩 오답</a>
@@ -164,6 +165,35 @@ k get internal internal-space   <span class="c"># singular + 객체 이름</span
 <ul>
 <li>문제 요구사항에 없으면 굳이 넣지 않는다. 시험에서는 <code>k get &lt;종류&gt;</code>로 직접 확인하는 습관을 들인다.</li>
 </ul>
+</section>
+
+<section class="concept" id="crd-조회-명령-describe-crd-vs-describe-pluralgroup">
+<h3>CRD 조회 명령: <code>describe crd</code> vs <code>describe &lt;plural&gt;.&lt;group&gt;</code> <span class="badge">12/13 추가</span></h3>
+<p>CRD는 쿠버네티스에 새 리소스 종류를 등록한다. 등록한 뒤에는 그 종류를 Pod처럼 <code>k apply</code>, <code>k get</code>으로 다룬다. CRD를 등록해도 리소스는 생기지 않는다. 커스텀 리소스 YAML을 따로 <code>k apply</code>해야 한다.</p>
+<ul>
+<li>예: Calico는 설치될 때 <code>networkpolicies.crd.projectcalico.org</code> 같은 CRD를 등록한다.</li>
+<li>CR의 <code>kind</code>는 <code>names.kind</code>와 <strong>대소문자까지</strong> 같게 쓴다.</li>
+</ul>
+<div class="table-wrap"><table>
+<thead><tr><th>names 필드</th><th>예</th><th>쓰임</th></tr></thead>
+<tbody>
+<tr><td><code>plural</code></td><td>globals</td><td><code>k get globals</code>, CRD 이름 앞부분</td></tr>
+<tr><td><code>singular</code></td><td>global</td><td><code>k get global</code></td></tr>
+<tr><td><code>kind</code></td><td>Global</td><td>YAML의 <code>kind:</code></td></tr>
+<tr><td><code>shortNames</code></td><td>(CRD마다 다름)</td><td><code>k get &lt;축약형&gt;</code></td></tr>
+</tbody>
+</table></div>
+<div class="table-wrap"><table>
+<thead><tr><th>명령어</th><th>보는 대상</th></tr></thead>
+<tbody>
+<tr><td><code>k describe crd globals.traffic.controller</code></td><td>타입 정의 (names, scope, versions)</td></tr>
+<tr><td><code>k describe globals.traffic.controller</code></td><td>그 타입으로 만든 리소스들</td></tr>
+<tr><td><code>k explain globals.traffic.controller</code></td><td>리소스의 필드 구조</td></tr>
+<tr><td><code>k api-resources | grep globals</code></td><td>SHORTNAMES, NAMESPACED</td></tr>
+<tr><td><code>k get crd</code></td><td>등록된 CRD 목록과 SCOPE</td></tr>
+</tbody>
+</table></div>
+<p class="warn">⚠️ CRD의 shortName을 <code>k describe &lt;리소스&gt;</code>로 찾는 실수를 했다. shortName은 타입 정의에 있으니 <code>k describe crd &lt;이름&gt;</code> 또는 <code>k api-resources</code>로 본다.</p>
 </section>
 </section>
 
