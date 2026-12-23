@@ -16,18 +16,18 @@
 
 <header class="hero">
 <h1>CKAD 오답노트</h1>
-<p>KodeKloud CKAD 강의(Udemy Labs)의 랩을 풀면서 <strong>몰랐던 개념</strong>과 <strong>틀린 문제</strong>를 모아 둔 노트. Notion에 쌓아 둔 랩 스크린샷과 메모, 따로 쓴 실습 정리 노트(Kustomize, CKA 실습)를 주제별로 옮겨 정리했다.</p>
+<p>CKAD를 준비하면서 <strong>몰랐던 것</strong>과 <strong>새로 알게 된 것</strong>을 주제별로 모아 둔 노트. 설명과 예제는 직접 썼다.</p>
 <ul class="legend">
 <li>명령어의 <code>k</code>는 <code>alias k=kubectl</code></li>
-<li>❌ 내 답 · ✅ 정답 · ⚠️ 함정 · 💡 원본(Notion, 정리 노트)에는 없었지만 같이 알아 두면 좋은 덧붙임</li>
-<li>노트 오른쪽 위 <strong>정답 가리기</strong>를 켜면 오답 카드의 정답과 이유가 흐려진다. 하나씩 눌러서 확인.</li>
+<li>⚠️ 함정 · 💡 같이 알아 두면 좋은 덧붙임</li>
+<li>노트 오른쪽 위 <strong>정답 가리기</strong>를 켜면 카드의 "알게 된 것"이 흐려진다. 하나씩 눌러서 확인.</li>
 </ul>
 </header>
 
 <section id="노트">
 <h2>노트</h2>
 <div class="cards">
-<a class="card" href="notes/01-kubectl.html"><span class="num">01</span><span class="title">kubectl 기본기</span><span class="kw">exec, logs, 여러 리소스 한 번에 get, -w, Pod의 네임스페이스 찾기, replace --force, expose, describe vs explain, YAML 객체와 리스트, 시험 팁·자동완성, CKA 실습에서 자주 한 실수</span><span class="badge">12/13 추가</span></a>
+<a class="card" href="notes/01-kubectl.html"><span class="num">01</span><span class="title">kubectl 기본기</span><span class="kw">exec, logs, 여러 리소스 한 번에 get, -w, Pod의 네임스페이스 찾기, replace --force, expose, describe vs explain, YAML 객체와 리스트, 시험 팁·자동완성, 연습하면서 자주 한 실수</span><span class="badge">12/13 추가</span></a>
 <a class="card" href="notes/02-docker.html"><span class="num">02</span><span class="title">Docker</span><span class="kw">Dockerfile 빌드 vs 실행, docker build -t, -p 포트 매핑, /etc/os-release</span></a>
 <a class="card" href="notes/03-command-shell.html"><span class="num">03</span><span class="title">command · args · 셸</span><span class="kw">sh -c, 셸 문법, k exec + $변수 함정, ENTRYPOINT/CMD ↔ command/args</span></a>
 <a class="card" href="notes/04-secret-resource-security.html"><span class="num">04</span><span class="title">Secret · 리소스 · 보안 설정</span><span class="kw">data vs stringData, Secret type, Mi vs M, capabilities(SYS_TIME), docker-registry Secret·imagePullSecrets, securityContext(runAsUser, 컨테이너 우선), automountServiceAccountToken, projected 토큰</span><span class="badge">12/13 추가</span></a>
@@ -42,7 +42,7 @@
 <a class="card" href="notes/13-api-versions.html"><span class="num">13</span><span class="title">API 버전 · alpha API 켜기</span><span class="kw">Major.Minor.Patch, preferred version, kubectl proxy, --runtime-config, crictl</span><span class="badge">12/05 추가</span></a>
 <a class="card" href="notes/14-crd.html"><span class="num">14</span><span class="title">CRD · 커스텀 리소스</span><span class="kw">CRD vs CR, &lt;plural&gt;.&lt;group&gt;, scope, names·shortNames, openAPIV3Schema, apply 순서, get all에 안 나옴, explain으로 spec 필드 보기, describe crd vs describe &lt;plural&gt;.&lt;group&gt;</span><span class="badge">12/13 추가</span></a>
 <a class="card" href="notes/15-helm.html"><span class="num">15</span><span class="title">Helm</span><span class="kw">Chart·Repository·Release·Values, chart version vs app version, repo add가 받는 것, pull vs template vs install, --set 키 경로, OCI로 옛 버전 받기, template | kubectl apply</span><span class="badge">12/11 추가</span></a>
-<a class="card" href="notes/16-kustomize.html"><span class="num">16</span><span class="title">Kustomize</span><span class="kw">-k는 폴더(kustomization.yaml 이름 규칙), kubectl kustomize = 출력만, patch(JSON 6902 vs strategic merge, |-), $patch: delete, components로 골라 켜기, resources vs components, 환경별 overlay, commonAnnotations·images, JSON 6902 op·경로(~1), null로 지우기, 에러 모음, Check 전 체크리스트</span><span class="badge">12/13 추가</span></a>
+<a class="card" href="notes/16-kustomize.html"><span class="num">16</span><span class="title">Kustomize</span><span class="kw">-k는 폴더(kustomization.yaml 이름 규칙), kubectl kustomize = 출력만, patch(JSON 6902 vs strategic merge, |-), $patch: delete, components로 골라 켜기, resources vs components, 환경별 overlay, commonAnnotations·images, JSON 6902 op·경로(~1), null로 지우기, 에러 모음, 적용 전 체크리스트</span><span class="badge">12/13 추가</span></a>
 <a class="card" href="notes/17-troubleshooting.html"><span class="num">17</span><span class="title">트러블슈팅 · etcd</span><span class="kw">앱 연결 고리 비교, static pod 매니페스트 고치기, crictl, kubelet(systemctl·journalctl), etcd 2379·snapshot save</span><span class="badge">12/13 추가</span></a>
 </div>
 </section>
@@ -53,7 +53,7 @@
 
 <h3>kubectl · 셸</h3>
 <ol>
-<li>문제 맨 위의 context 전환(또는 ssh) 명령부터 실행한다. 다른 클러스터에서 풀면 맞게 풀어도 0점 <a class="ref" href="notes/11-kubeconfig-rbac.html#kubeconfig-구조">11</a></li>
+<li>시험에서는 문제에 적힌 context 전환(또는 ssh) 명령부터 실행한다. 다른 클러스터에서 풀면 맞게 풀어도 0점 <a class="ref" href="notes/11-kubeconfig-rbac.html#kubeconfig-구조">11</a></li>
 <li><code>NotFound</code>가 나오면 <code>-n &lt;네임스페이스&gt;</code>를 빠뜨렸는지부터 본다 <a class="ref" href="notes/01-kubectl.html">01</a></li>
 <li><code>-o wide</code>는 네임스페이스를 보여 주지 않는다. Pod가 어느 네임스페이스에 있는지는 <code>k get po -A | grep &lt;이름&gt;</code> <a class="ref" href="notes/01-kubectl.html#pod의-네임스페이스-보는-법">01</a></li>
 <li>떠 있는 Pod는 대부분의 필드를 고칠 수 없다. <code>k edit</code>이 거부하면 저장된 <code>/tmp/kubectl-edit-*.yaml</code>로 <code>k replace --force -f</code> <a class="ref" href="notes/01-kubectl.html">01</a></li>
@@ -61,17 +61,17 @@
 <li><code>command</code>/<code>args</code>는 셸을 거치지 않는다. <code>&amp;&amp;</code>, <code>|</code>, <code>&gt;</code>, <code>$VAR</code>를 쓰려면 <code>sh -c '...'</code> <a class="ref" href="notes/03-command-shell.html">03</a></li>
 <li><code>k exec &lt;pod&gt; -- echo $HOSTNAME</code>의 <code>$HOSTNAME</code>은 <strong>내 터미널 셸</strong>이 먼저 바꿔 버린다. <code>k exec &lt;pod&gt; -- sh -c 'echo $HOSTNAME'</code> <a class="ref" href="notes/03-command-shell.html">03</a></li>
 <li>YAML에서 <code>-</code>는 리스트의 새 항목 하나다. 객체(<code>securityContext</code> 등) 아래에 붙이면 에러, 키마다 붙이면 항목이 키 개수만큼 생긴다. 헷갈리면 <code>k explain</code>의 <code>[]</code>로 확인 <span class="badge">12/13</span> <a class="ref" href="notes/01-kubectl.html#yaml-구조-객체와-리스트">01</a></li>
-<li>손으로 고친 YAML은 <code>k apply -f &lt;파일&gt; --dry-run=server</code>로 먼저 검증하고, Deployment를 바꾼 뒤엔 <code>k rollout status</code>로 새 Pod가 뜬 것을 보고 Check <span class="badge">12/13</span> <a class="ref" href="notes/01-kubectl.html#시험-팁과-자동완성">01</a></li>
+<li>손으로 고친 YAML은 <code>k apply -f &lt;파일&gt; --dry-run=server</code>로 먼저 검증하고, Deployment를 바꾼 뒤엔 <code>k rollout status</code>로 새 Pod가 뜬 것까지 확인 <span class="badge">12/13</span> <a class="ref" href="notes/01-kubectl.html#시험-팁과-자동완성">01</a></li>
 <li>시작하면 자동완성부터: <code>source &lt;(kubectl completion bash)</code>, <code>complete -o default -F __start_kubectl k</code> <span class="badge">12/13</span> <a class="ref" href="notes/01-kubectl.html#자동완성-설정">01</a></li>
 </ol>
 
 <h3>설정 · 보안</h3>
 <ol start="11">
 <li>메모리 단위 <code>Mi</code>(1024²)와 <code>M</code>(1000²)는 다르고, 소문자 <code>m</code>은 밀리(1/1000)다 <a class="ref" href="notes/04-secret-resource-security.html">04</a></li>
-<li>TLS Secret은 YAML 대신 <code>k create secret tls &lt;이름&gt; --cert=&lt;파일&gt; --key=&lt;파일&gt;</code> <span class="badge">12/05</span> <a class="ref" href="notes/12-admission-controller.html#webhook-웹훅-서버용-tls-secret-만들기">12</a></li>
+<li>TLS Secret은 YAML 대신 <code>k create secret tls &lt;이름&gt; --cert=&lt;파일&gt; --key=&lt;파일&gt;</code> <span class="badge">12/05</span> <a class="ref" href="notes/12-admission-controller.html#lab-tls-secret">12</a></li>
 <li>프라이빗 레지스트리 Secret은 <code>k create secret docker-registry</code>(dockerconfigjson 타입). basic-auth로는 pull할 수 없다. Deployment의 <code>spec.template.spec.imagePullSecrets</code>로 연결 <span class="badge">12/13</span> <a class="ref" href="notes/04-secret-resource-security.html#프라이빗-레지스트리-docker-registry-secret과-imagepullsecrets">04</a></li>
 <li>securityContext의 user는 Linux uid다. 컨테이너 레벨이 Pod 레벨보다 우선하고, <code>capabilities</code>는 컨테이너 레벨에만 쓴다 <span class="badge">12/13</span> <a class="ref" href="notes/04-secret-resource-security.html#securitycontext-어떤-linux-계정으로-실행하나">04</a></li>
-<li><code>whoami</code>가 <code>cannot find name for user ID 1010</code>을 내도 1010으로 잘 실행 중이다. <code>id</code>로 확인 <span class="badge">12/13</span> <a class="ref" href="notes/04-secret-resource-security.html#securitycontext-어떤-linux-계정으로-실행하나">04</a></li>
+<li><code>whoami</code>가 <code>cannot find name for user ID 2000</code>을 내도 2000으로 잘 실행 중이다. <code>id</code>로 확인 <span class="badge">12/13</span> <a class="ref" href="notes/04-secret-resource-security.html#securitycontext-어떤-linux-계정으로-실행하나">04</a></li>
 <li>SA 토큰은 ServiceAccount 최상위의 <code>automountServiceAccountToken: false</code>로 끄고, 필요한 Pod에만 projected volume으로 넣는다. <code>volumes</code>는 <code>containers</code>와 같은 레벨 <span class="badge">12/13</span> <a class="ref" href="notes/04-secret-resource-security.html#projected-volume으로-필요한-pod에만-토큰-넣기">04</a></li>
 </ol>
 
@@ -80,7 +80,7 @@
 <li>toleration은 "그 노드에 가도 된다"는 허락일 뿐, 그 노드로 <strong>보내지는</strong> 않는다. 보내려면 nodeAffinity <a class="ref" href="notes/05-scheduling.html">05</a></li>
 <li>값이 빈 라벨(<code>node-role.kubernetes.io/control-plane=</code>)은 <code>operator: Exists</code> <a class="ref" href="notes/05-scheduling.html">05</a></li>
 <li>readiness 실패 = 트래픽만 끊김(재시작 없음), liveness 실패 = 컨테이너 재시작 <a class="ref" href="notes/06-probe-deployment.html">06</a></li>
-<li>카나리 배포에서 각 버전의 트래픽 비율은 Pod 수 비율이다. v2를 20% 미만으로 하려면 <code>v2 &lt; v1 ÷ 4</code>가 되게 v2 replicas를 줄인다 <span class="badge">12/08</span> <a class="ref" href="notes/06-probe-deployment.html#카나리-배포-service-하나-뒤에-deployment-두-개">06</a></li>
+<li>카나리 배포에서 각 버전의 트래픽 비율은 Pod 수 비율이다. 전체 10개 중 1개만 v2면 약 10% <span class="badge">12/08</span> <a class="ref" href="notes/06-probe-deployment.html#카나리-배포-service-하나-뒤에-deployment-두-개">06</a></li>
 <li>롤링 업데이트 중에는 replicas가 1이어도 잠깐 Pod가 2개다(maxSurge는 올림, maxUnavailable은 내림). 이름 가운데 해시가 다르면 다른 ReplicaSet <span class="badge">12/13</span> <a class="ref" href="notes/06-probe-deployment.html#롤링-업데이트-maxsurge와-maxunavailable-계산">06</a></li>
 </ol>
 
@@ -92,7 +92,7 @@
 <li>Egress 규칙은 <code>from:</code>이 아니라 <code>to:</code>. DNS(53, UDP/TCP)도 열어야 Service 이름으로 접속된다 <a class="ref" href="notes/09-networkpolicy.html">09</a></li>
 <li>NetworkPolicy의 <code>Ingress</code>는 "들어오는 방향"이라는 뜻일 뿐, <code>kind: Ingress</code>와는 무관 <a class="ref" href="notes/09-networkpolicy.html">09</a></li>
 <li>Ingress 리소스는 Controller가 있어야 동작한다. 찾기: <code>k get deploy -A | grep -i -E 'ingress|traefik'</code> <a class="ref" href="notes/08-service-ingress.html">08</a></li>
-<li><code>k get svc</code>의 <code>80:30082/TCP</code>는 port 80, nodePort 30082다. targetPort는 describe로 본다. <code>k expose</code>로는 nodePort를 못 정하니 YAML이나 <code>k create service nodeport --node-port</code> <span class="badge">12/13</span> <a class="ref" href="notes/08-service-ingress.html#service-타입-clusterip-vs-nodeport">08</a></li>
+<li><code>k get svc</code>의 <code>80:30100/TCP</code>는 port 80, nodePort 30100이다. targetPort는 describe로 본다. <code>k expose</code>로는 nodePort를 못 정하니 YAML이나 <code>k create service nodeport --node-port</code> <span class="badge">12/13</span> <a class="ref" href="notes/08-service-ingress.html#service-타입-clusterip-vs-nodeport">08</a></li>
 <li>NetworkPolicy 규칙끼리는 OR, 한 규칙 안의 <code>to</code>와 <code>ports</code>는 AND. 정책이 선택하지 않은 Pod는 전부 허용 <span class="badge">12/13</span> <a class="ref" href="notes/09-networkpolicy.html#networkpolicy-기본-동작과-describe-읽기">09</a></li>
 <li>NetworkPolicy 축약형은 <code>netpol</code>이고 <code>k create</code>로는 못 만든다. CNI가 지원해야 동작한다(Flannel은 차단 안 됨) <span class="badge">12/13</span> <a class="ref" href="notes/09-networkpolicy.html#networkpolicy-기본-동작과-describe-읽기">09</a></li>
 </ol>
@@ -103,7 +103,7 @@
 <li>Pod가 쓰고 있는 PVC는 지워도 <code>Terminating</code>에서 멈춘다(pvc-protection). Pod를 지워야 끝난다 <a class="ref" href="notes/10-storage.html">10</a></li>
 <li>데이터가 남는 범위는 실제 저장 위치가 정한다. emptyDir은 Pod를 지우면 사라지고, hostPath는 그 노드에만 남는다. PV/PVC라고 더 오래 남지 않는다 <span class="badge">12/13</span> <a class="ref" href="notes/10-storage.html#볼륨과-데이터-보존">10</a></li>
 <li>필드 이름: PV는 <code>capacity.storage</code>와 <code>persistentVolumeReclaimPolicy</code>, PVC는 <code>resources.requests.storage</code> <span class="badge">12/13</span> <a class="ref" href="notes/10-storage.html#pv--pvc--pod-한-번에-보기">10</a></li>
-<li>PVC는 PV 전체와 1:1로 연결된다(50Mi를 요청해도 100Mi PV에 붙으면 100Mi). Bound PVC의 accessModes는 못 바꾸니 지우고 다시 만든다 <span class="badge">12/13</span> <a class="ref" href="notes/10-storage.html#연결-조건과-주의점">10</a></li>
+<li>PVC는 PV 전체와 1:1로 연결된다(1Gi를 요청해도 2Gi PV에 붙으면 2Gi). Bound PVC의 accessModes는 못 바꾸니 지우고 다시 만든다 <span class="badge">12/13</span> <a class="ref" href="notes/10-storage.html#연결-조건과-주의점">10</a></li>
 <li>Released PV에는 <code>claimRef</code>가 남아 새 PVC가 안 붙는다: <code>k patch pv &lt;이름&gt; -p '{"spec":{"claimRef":null}}'</code> <span class="badge">12/13</span> <a class="ref" href="notes/10-storage.html#pv-상태">10</a></li>
 </ol>
 
@@ -119,10 +119,10 @@
 <li>rules의 <code>resources</code>는 복수형 소문자(<code>persistentvolumes</code>)로 쓰고, 그룹은 APIVERSION에서 버전을 뺀 앞부분이다. 그룹이 다르면 규칙 항목을 나눈다 <span class="badge">12/13</span> <a class="ref" href="notes/11-kubeconfig-rbac.html#apigroup-찾는-법">11</a></li>
 <li>RBAC는 "누가 어떤 리소스에 무엇을"까지만 본다. 요청 내용(이미지, root 실행 등)을 보고 막거나 고치는 건 Admission Controller <span class="badge">12/05</span> <a class="ref" href="notes/12-admission-controller.html#요청이-api-서버에서-거치는-세-관문">12</a></li>
 <li>내장 admission controller는 <code>kubectl get</code>으로 안 보인다. <code>/etc/kubernetes/manifests/kube-apiserver.yaml</code>의 <code>--enable-admission-plugins</code>, <code>--disable-admission-plugins</code>를 본다 <span class="badge">12/05</span> <a class="ref" href="notes/12-admission-controller.html#켜져-있는-admission-controller-확인하기">12</a></li>
-<li>웹훅의 <code>failurePolicy</code> 기본값은 <code>Fail</code>. 웹훅 서버가 죽어 있으면 Pod 생성도 거부된다 <span class="badge">12/05</span> <a class="ref" href="notes/12-admission-controller.html#webhook-rules가-뜻하는-것-그리고-웹훅이-호출되는-경우">12</a></li>
-<li>"Kubernetes API version 1.22.2"는 릴리스 버전(Major.Minor.Patch)이다. YAML의 <code>apiVersion</code>이 아니다 <span class="badge">12/05</span> <a class="ref" href="notes/13-api-versions.html#kubernetes-버전-번호-majorminorpatch">13</a></li>
+<li>웹훅의 <code>failurePolicy</code> 기본값은 <code>Fail</code>. 웹훅 서버가 죽어 있으면 Pod 생성도 거부된다 <span class="badge">12/05</span> <a class="ref" href="notes/12-admission-controller.html#lab-webhook-rules">12</a></li>
+<li>"Kubernetes 1.35.4"는 릴리스 버전(Major.Minor.Patch)이다. YAML의 <code>apiVersion</code>이 아니다 <span class="badge">12/05</span> <a class="ref" href="notes/13-api-versions.html#kubernetes-버전-번호-majorminorpatch">13</a></li>
 <li>preferred version은 <code>kubectl proxy --port=8001 &amp;</code> 다음 <code>curl localhost:8001/apis/&lt;그룹&gt;</code>의 <code>preferredVersion</code> <span class="badge">12/05</span> <a class="ref" href="notes/13-api-versions.html#api-그룹과-preferred-version">13</a></li>
-<li>alpha API는 kube-apiserver manifest에 <code>--runtime-config=&lt;그룹&gt;/&lt;버전&gt;</code>을 추가해 켠다. 백업은 manifests 폴더 밖에 <span class="badge">12/05</span> <a class="ref" href="notes/13-api-versions.html#api-버전-controlplane에서-rbacauthorizationk8siov1alpha1-켜기">13</a></li>
+<li>alpha API는 kube-apiserver manifest에 <code>--runtime-config=&lt;그룹&gt;/&lt;버전&gt;</code>을 추가해 켠다. 백업은 manifests 폴더 밖에 <span class="badge">12/05</span> <a class="ref" href="notes/13-api-versions.html#lab-runtime-config">13</a></li>
 </ol>
 
 <h3>CRD</h3>
@@ -130,16 +130,16 @@
 <li>CRD 이름은 <code>&lt;plural&gt;.&lt;group&gt;</code>, CR의 <code>apiVersion</code>은 <code>&lt;group&gt;/&lt;version&gt;</code>. CRD 자체는 항상 cluster-scoped이고, <code>scope</code>는 CR의 범위다 <span class="badge">12/08</span> <a class="ref" href="notes/14-crd.html#crd-yaml-구조">14</a></li>
 <li>CRD를 먼저 apply해야 CR이 만들어진다. 순서가 바뀌면 <code>no matches for kind</code> 에러 <span class="badge">12/08</span> <a class="ref" href="notes/14-crd.html#crd와-cr-종류-등록과-객체-생성">14</a></li>
 <li><code>k get all</code>에는 CR도 ConfigMap도 안 나온다. <code>k get &lt;plural 또는 shortName&gt;</code>으로 직접 조회한다 <span class="badge">12/08</span> <a class="ref" href="notes/14-crd.html#k-get-all에-cr이-안-나오는-이유">14</a></li>
-<li>CR의 spec 필드는 <code>k explain &lt;plural&gt;.spec</code>이 가장 빠르다. <code>describe</code>는 키 첫 글자를 대문자로 바꿔 보여 준다 <span class="badge">12/08</span> <a class="ref" href="notes/14-crd.html#crd-collectorsmonitoringcontroller의-spec-필드는">14</a></li>
+<li>CR의 spec 필드는 <code>k explain &lt;plural&gt;.spec</code>이 가장 빠르다. <code>describe</code>는 키 첫 글자를 대문자로 바꿔 보여 준다 <span class="badge">12/08</span> <a class="ref" href="notes/14-crd.html#lab-crd-spec">14</a></li>
 <li><code>k describe crd &lt;이름&gt;</code>은 타입 정의(names, scope), <code>k describe &lt;plural&gt;.&lt;group&gt;</code>은 그 타입으로 만든 리소스다. shortName은 crd 쪽이나 <code>k api-resources</code>에서 <span class="badge">12/13</span> <a class="ref" href="notes/14-crd.html#crd-조회-명령-describe-crd-vs-describe-pluralgroup">14</a></li>
 </ol>
 
 <h3>Helm</h3>
 <ol start="56">
 <li><code>helm repo add</code>는 클러스터가 아니라 helm을 실행한 컴퓨터에 주소를 적고 목록표(<code>index.yaml</code>)를 받는다. 차트(tgz)는 install·pull 때 받고, 이미지는 worker 노드가 받는다 <span class="badge">12/11</span> <a class="ref" href="notes/15-helm.html#helm-repo-add는-무엇을-하나">15</a></li>
-<li><code>helm pull &lt;차트&gt; --version &lt;버전&gt; --untar --untardir /root</code>는 받아서 풀기만 한다. 설치는 안 한다 <span class="badge">12/11</span> <a class="ref" href="notes/15-helm.html#helm-bitnamiapache-1011을-받아-root에-풀기">15</a></li>
-<li>차트 버전이 안 보이면 <code>helm repo update</code> → <code>helm search repo &lt;차트&gt; --versions</code> → 그래도 없으면 <code>oci://registry-1.docker.io/bitnamicharts/&lt;차트&gt;</code>에서 받는다 <span class="badge">12/11</span> <a class="ref" href="notes/15-helm.html#helm-bitnamiapache-1011을-받아-root에-풀기">15</a></li>
-<li><code>--set</code> 키는 values.yaml 경로 그대로 쓴다(<code>service.type=NodePort</code>, <code>service.nodePorts.http=30080</code>). 먼저 <code>helm show values</code>로 키를 찾는다 <span class="badge">12/11</span> <a class="ref" href="notes/15-helm.html#helm-set으로-mywebapp-설치하기">15</a></li>
+<li><code>helm pull &lt;차트&gt; --version &lt;버전&gt; --untar --untardir &lt;폴더&gt;</code>는 받아서 풀기만 한다. 설치는 안 한다 <span class="badge">12/11</span> <a class="ref" href="notes/15-helm.html#lab-chart-version">15</a></li>
+<li>차트 버전이 안 보이면 <code>helm repo update</code> → <code>helm search repo &lt;차트&gt; --versions</code> → 그래도 없으면 <code>oci://registry-1.docker.io/bitnamicharts/&lt;차트&gt;</code>에서 받는다 <span class="badge">12/11</span> <a class="ref" href="notes/15-helm.html#lab-chart-version">15</a></li>
+<li><code>--set</code> 키는 values.yaml 경로 그대로 쓴다(<code>service.type=NodePort</code>, 차트에 따라 <code>service.nodePort=30100</code> 등). 먼저 <code>helm show values</code>로 키를 찾는다 <span class="badge">12/11</span> <a class="ref" href="notes/15-helm.html#lab-set-path">15</a></li>
 <li><code>helm template &lt;이름&gt; &lt;차트&gt; | kubectl apply -f -</code>는 release가 남지 않는다. <code>helm list</code>·<code>upgrade</code>·<code>rollback</code>이 안 되고, 지울 때도 <code>| kubectl delete -f -</code> <span class="badge">12/11</span> <a class="ref" href="notes/15-helm.html#pull만-한-차트를-kubectl로-한꺼번에-적용하기">15</a></li>
 <li>chart version은 차트(YAML 묶음)의 버전, app version은 안에 든 앱의 버전이다. <code>--version</code>으로 고르는 건 chart version <span class="badge">12/11</span> <a class="ref" href="notes/15-helm.html#chart-version-vs-app-version">15</a></li>
 </ol>
@@ -147,14 +147,14 @@
 <h3>Kustomize</h3>
 <ol start="62">
 <li><code>kubectl apply -k</code>는 폴더를 받는다. 그 안의 <code>kustomization.yaml</code>(또는 <code>.yml</code>, <code>Kustomization</code>)만 읽고, 이름은 바꿀 수 없고 폴더당 하나 <span class="badge">12/12</span> <a class="ref" href="notes/16-kustomize.html#kubectl-apply--k는-폴더를-받는다">16</a></li>
-<li><code>kubectl kustomize &lt;폴더&gt;</code>(= <code>kustomize build</code>)는 최종 YAML 출력만 한다. "적용 후" 결과를 묻는 문제는 이걸로 확인 <span class="badge">12/12</span> <a class="ref" href="notes/16-kustomize.html#kustomize-build와-kubectl-kustomize-출력만-한다">16</a></li>
-<li>클러스터에 가는 건 원본 파일 값이 아니라 patch까지 적용한 결과다. replicas나 라벨을 물으면 <code>patches</code>와 따로 뺀 patch 파일까지 본다 <span class="badge">12/12</span> <a class="ref" href="notes/16-kustomize.html#kustomize-patch-적용-후-nginx-pod는-몇-개">16</a></li>
-<li>JSON 6902 patch를 <code>kustomization.yaml</code>에 바로 쓰면 <code>patch: |-</code> 아래에, 파일로 빼면 <code>patch:</code> 대신 <code>path:</code> <span class="badge">12/12</span> <a class="ref" href="notes/16-kustomize.html#kustomize-patch-아래에-목록을-바로-쓰면-에러">16</a></li>
-<li>strategic merge로 목록 항목을 지우려면 <code>- name: &lt;이름&gt;</code> + <code>$patch: delete</code>. 안 적는다고 지워지지 않고, <code>apiVersion</code>·<code>kind</code>·<code>metadata.name</code>도 쓴다 <span class="badge">12/12</span> <a class="ref" href="notes/16-kustomize.html#kustomize-strategic-merge-patch로-memcached-컨테이너-지우기">16</a></li>
+<li><code>kubectl kustomize &lt;폴더&gt;</code>(= <code>kustomize build</code>)는 최종 YAML 출력만 한다. 적용될 결과는 이걸로 확인 <span class="badge">12/12</span> <a class="ref" href="notes/16-kustomize.html#kustomize-build와-kubectl-kustomize-출력만-한다">16</a></li>
+<li>클러스터에 가는 건 원본 파일 값이 아니라 patch까지 적용한 결과다. replicas나 라벨을 볼 때는 <code>patches</code>와 따로 뺀 patch 파일까지 본다 <span class="badge">12/12</span> <a class="ref" href="notes/16-kustomize.html#lab-patch-result">16</a></li>
+<li>JSON 6902 patch를 <code>kustomization.yaml</code>에 바로 쓰면 <code>patch: |-</code> 아래에, 파일로 빼면 <code>patch:</code> 대신 <code>path:</code> <span class="badge">12/12</span> <a class="ref" href="notes/16-kustomize.html#lab-patch-string">16</a></li>
+<li>strategic merge로 목록 항목을 지우려면 <code>- name: &lt;이름&gt;</code> + <code>$patch: delete</code>. 안 적는다고 지워지지 않고, <code>apiVersion</code>·<code>kind</code>·<code>metadata.name</code>도 쓴다 <span class="badge">12/12</span> <a class="ref" href="notes/16-kustomize.html#lab-patch-delete">16</a></li>
 <li>base 리소스까지 고치는 선택 기능은 <code>components:</code>로 넣고, 그 폴더는 <code>kind: Component</code>(<code>v1alpha1</code>). <code>resources:</code>로 넣은 폴더의 설정은 자기 폴더 리소스에만 닿는다 <span class="badge">12/12</span> <a class="ref" href="notes/16-kustomize.html#resources-vs-components-폴더-설정이-어디까지-닿나">16</a></li>
 <li>리소스에 annotation을 붙이려면 최상위 <code>commonAnnotations</code>. kustomization의 <code>metadata.annotations</code>는 그 파일 자신의 것이라 리소스에 안 붙는다 <span class="badge">12/13</span> <a class="ref" href="notes/16-kustomize.html#공통-필드와-images-원본은-그대로-두고-바꾸기">16</a></li>
 <li>이미지 교체는 Deployment 파일이 아니라 <code>images:</code>로. <code>name</code>은 컨테이너 이름이 아니라 원래 이미지 이름, 바꿀 값은 <code>newName</code>/<code>newTag</code> <span class="badge">12/13</span> <a class="ref" href="notes/16-kustomize.html#images로-이미지-바꾸기">16</a></li>
-<li>JSON 6902 경로는 <code>/</code>로 잇고 배열은 0부터, 키 안의 <code>/</code>는 <code>~1</code>로 쓴다. inline이라고 하면 <code>target</code> + <code>patch: |-</code> <span class="badge">12/13</span> <a class="ref" href="notes/16-kustomize.html#json-6902-patch-자세히">16</a></li>
+<li>JSON 6902 경로는 <code>/</code>로 잇고 배열은 0부터, 키 안의 <code>/</code>는 <code>~1</code>로 쓴다. inline으로 쓸 때는 <code>target</code> + <code>patch: |-</code> <span class="badge">12/13</span> <a class="ref" href="notes/16-kustomize.html#json-6902-patch-자세히">16</a></li>
 <li>strategic merge patch의 컨테이너 <code>name</code>이 base와 다르면 image 없는 새 컨테이너가 생긴다. 값을 지울 땐 <code>null</code> 또는 <code>$patch: delete</code> <span class="badge">12/13</span> <a class="ref" href="notes/16-kustomize.html#strategic-merge-patch-자세히">16</a></li>
 <li>Component 폴더만 빌드하면 패치 대상이 없어 실패하는 게 정상이다. base를 포함한 임시 overlay로 확인하고 지운다 <span class="badge">12/13</span> <a class="ref" href="notes/16-kustomize.html#component-만들-때-base는-빼고-확인은-임시-overlay로">16</a></li>
 <li><code>k apply -k</code>는 예전에 만든 리소스를 지우지 않는다. 이름을 바꿔 적용했다면 예전 리소스는 <code>k delete</code>로 직접 지운다 <span class="badge">12/13</span> <a class="ref" href="notes/16-kustomize.html#images로-이미지-바꾸기">16</a></li>
@@ -162,10 +162,10 @@
 
 <h3>트러블슈팅</h3>
 <ol start="74">
-<li>앱 연결은 요청 경로의 짝을 하나씩 비교한다: env <code>DB_Host</code> ↔ Service 이름, selector ↔ Pod 라벨, targetPort ↔ 컨테이너가 듣는 포트, nodePort ↔ 접속 주소 <span class="badge">12/13</span> <a class="ref" href="notes/17-troubleshooting.html#애플리케이션-연결-트러블슈팅">17</a></li>
+<li>앱 연결은 요청 경로의 짝을 하나씩 비교한다: env <code>DB_HOST</code> ↔ Service 이름, selector ↔ Pod 라벨, targetPort ↔ 컨테이너가 듣는 포트, nodePort ↔ 접속 주소 <span class="badge">12/13</span> <a class="ref" href="notes/17-troubleshooting.html#애플리케이션-연결-트러블슈팅">17</a></li>
 <li>Service 이름은 수정할 수 없다. <code>-o yaml</code>로 뽑아 이름을 바꾸고, 기존 Service를 지운 뒤 apply <span class="badge">12/13</span> <a class="ref" href="notes/17-troubleshooting.html#애플리케이션-연결-트러블슈팅">17</a></li>
 <li>컨트롤 플레인 컴포넌트는 static pod다. <code>k edit</code>가 아니라 <code>/etc/kubernetes/manifests</code>의 파일을 고치고, 백업은 그 폴더 밖에 둔다 <span class="badge">12/13</span> <a class="ref" href="notes/17-troubleshooting.html#컨트롤-플레인-트러블슈팅">17</a></li>
-<li>에러 메시지 속 경로는 컨테이너 안 기준이다. 노드에 파일이 있는데 못 읽으면 <code>volumes</code>의 hostPath와 <code>volumeMounts</code>를 본다 <span class="badge">12/13</span> <a class="ref" href="notes/17-troubleshooting.html#실습에서-본-에러">17</a></li>
+<li>에러 메시지 속 경로는 컨테이너 안 기준이다. 노드에 파일이 있는데 못 읽으면 <code>volumes</code>의 hostPath와 <code>volumeMounts</code>를 본다 <span class="badge">12/13</span> <a class="ref" href="notes/17-troubleshooting.html#매니페스트-오타와-에러">17</a></li>
 <li>API 서버가 죽으면 노드에서 <code>crictl ps -a</code>, <code>crictl logs &lt;ID&gt;</code>. 컨테이너 ID는 재시작마다 바뀐다 <span class="badge">12/13</span> <a class="ref" href="notes/17-troubleshooting.html#crictl-노드의-컨테이너-런타임에-직접-묻기">17</a></li>
 <li>kubelet은 systemd 서비스다: <code>systemctl status kubelet</code>, <code>journalctl -u kubelet</code>. <code>/var/lib/kubelet/config.yaml</code>이나 <code>/etc/kubernetes/kubelet.conf</code>를 고친 뒤엔 <code>systemctl restart kubelet</code> <span class="badge">12/13</span> <a class="ref" href="notes/17-troubleshooting.html#워커-노드-트러블슈팅-kubelet">17</a></li>
 <li>etcd 클라이언트 포트는 2379(2380은 멤버끼리). etcdctl 옵션은 etcd 매니페스트의 <code>--listen-client-urls</code>, <code>--trusted-ca-file</code>, <code>--cert-file</code>, <code>--key-file</code>에서 가져온다 <span class="badge">12/13</span> <a class="ref" href="notes/17-troubleshooting.html#etcd-접속-주소와-포트">17</a></li>
@@ -175,42 +175,41 @@
 <section id="다시-볼-것">
 <h2>다시 볼 것</h2>
 <ul class="todo">
-<li><label><input type="checkbox" data-key="lab-7-8"> <a href="https://app.kodekloud.com/learn/course/udemy-labs-certified-kubernetes-application-developer/module/36d5e40b-50cf-40e5-ba07-eddc440fa525/lesson/e796ecca-b629-4b60-928a-693a55a99e31" target="_blank" rel="noopener">KodeKloud 랩</a>의 7, 8번 다시 풀기 <span class="muted">(Notion 메모: "복습필요 7, 8")</span></label></li>
-<li><label><input type="checkbox" data-key="review-1212"> 12/12에 <a href="https://app.kodekloud.com/learn/course/udemy-labs-certified-kubernetes-application-developer/module/36d5e40b-50cf-40e5-ba07-eddc440fa525/lesson/2a8ffcb3-d94b-4d7e-bd60-d400f8cf0ff7" target="_blank" rel="noopener">KodeKloud 랩</a> 복습 <span class="muted">(Notion 메모: "12/12 복습")</span></label></li>
+<li><label><input type="checkbox" data-key="redo-patch"> strategic merge patch와 JSON 6902 patch를 안 보고 하나씩 써 보기 <a class="ref" href="notes/16-kustomize.html#patch는-두-가지-방식">16</a></label></li>
+<li><label><input type="checkbox" data-key="redo-netpol"> Egress NetworkPolicy를 DNS까지 넣어 처음부터 써 보기 <a class="ref" href="notes/09-networkpolicy.html#lab-netpol-egress">09</a></label></li>
 </ul>
 <p class="muted">체크 상태는 이 브라우저에만 저장된다.</p>
 </section>
 
-<section id="오답-추가하는-법">
-<h2>오답 추가하는 법</h2>
+<section id="배운-것-추가하는-법">
+<h2>배운 것 추가하는 법</h2>
 <ol>
 <li>주제에 맞는 노트 파일(<code>notes/*.html</code>)을 열어 <code>&lt;section class="part labs" id="labs"&gt;</code> 안에 아래 템플릿을 붙여 넣고 채운다. 비어 있는 노트라면 "아직 없음" 문단을 지운다.</li>
 <li>목차(왼쪽 "이 페이지")에도 보이게 하려면 <code>&lt;nav class="toc"&gt;</code>의 <code>labs</code> 항목 아래에 <code>&lt;li&gt;&lt;a href="#고유-id"&gt;…&lt;/a&gt;&lt;/li&gt;</code>를 추가한다.</li>
 <li>맞는 노트가 없으면 비슷한 노트를 복사해 <code>notes/18-주제.html</code>을 만들고, 이 페이지의 카드와 앞 노트의 "다음" 링크를 고친다.</li>
 <li>코드 안의 <code>&lt;</code>, <code>&gt;</code>, <code>&amp;</code>는 <code>&amp;lt;</code>, <code>&amp;gt;</code>, <code>&amp;amp;</code>로 바꿔 쓴다.</li>
+<li>강의, 모의시험, 실제 시험의 지문·보기·해설·이름은 옮기지 않는다. 알게 된 개념만 내 말과 직접 만든 예제로 쓴다.</li>
 </ol>
 <div class="code" data-lang="html"><pre><code>&lt;article class="lab" id="고유-id"&gt;
 &lt;h3&gt;&lt;span class="tag"&gt;주제&lt;/span&gt; 한 줄 요약 &lt;span class="badge"&gt;MM/DD 추가&lt;/span&gt;&lt;/h3&gt;
 &lt;ul&gt;
-&lt;li class="situation"&gt;&lt;strong&gt;상황&lt;/strong&gt;: &lt;/li&gt;
-&lt;li class="mine"&gt;&lt;strong&gt;내 답&lt;/strong&gt;: ❌&lt;/li&gt;
-&lt;li class="answer"&gt;&lt;strong&gt;정답&lt;/strong&gt;: ✅&lt;/li&gt;
-&lt;li class="why"&gt;&lt;strong&gt;왜&lt;/strong&gt;: &lt;/li&gt;
-&lt;li class="next"&gt;&lt;strong&gt;다음엔&lt;/strong&gt;: &lt;/li&gt;
+&lt;li class="situation"&gt;&lt;strong&gt;몰랐던 것&lt;/strong&gt;: &lt;/li&gt;
+&lt;li class="answer"&gt;&lt;p&gt;&lt;strong&gt;알게 된 것&lt;/strong&gt;: &lt;/p&gt;
+&lt;div class="code" data-lang="bash"&gt;&lt;pre&gt;&lt;code&gt;k get po -A&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;/li&gt;
 &lt;/ul&gt;
-&lt;div class="code" data-lang="bash"&gt;&lt;pre&gt;&lt;code&gt;k get po -A&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
 &lt;/article&gt;</code></pre></div>
 </section>
 
 <section id="업데이트-기록">
 <h2>업데이트 기록</h2>
 <ul class="history">
-<li><strong>2026-12-13</strong>: 12/12에 따로 쓴 실습 정리 노트 두 개(Kustomize, CKA 실습에서 막혔던 개념)를 옮김. <a href="notes/17-troubleshooting.html">17. 트러블슈팅 · etcd</a>를 새로 만들고, <a href="notes/16-kustomize.html">16</a>을 크게 보강함(환경별 overlay, 기본 필드, YAML <code>|-</code>, JSON 6902·strategic merge 자세히, 에러 모음, Check 전 체크리스트). <a href="notes/01-kubectl.html">01</a>·<a href="notes/04-secret-resource-security.html">04</a>·<a href="notes/06-probe-deployment.html">06</a>·<a href="notes/08-service-ingress.html">08</a>·<a href="notes/09-networkpolicy.html">09</a>·<a href="notes/10-storage.html">10</a>·<a href="notes/11-kubeconfig-rbac.html">11</a>·<a href="notes/14-crd.html">14</a>에도 주제별로 나눠 넣고, 01에는 CKA 실습에서 자주 한 실수 표를 모음. 시험 직전 체크리스트에 33개 추가(트러블슈팅 분류 새로 만듦). 새로 들어간 부분에는 <span class="badge">12/13 추가</span> 표시.</li>
-<li><strong>2026-12-12</strong>: Notion에 새로 올린 스크린샷 12장을 정리해 <a href="notes/16-kustomize.html">16. Kustomize</a>를 추가함. <a href="notes/15-helm.html">15</a>의 <code>helm template</code> 설명에 16으로 가는 연결을 넣음. 시험 직전 체크리스트에 6개 추가. 새로 들어간 부분에는 <span class="badge">12/12 추가</span> 표시.</li>
-<li><strong>2026-12-11</strong>: Notion에 새로 올린 스크린샷 19장과 메모를 정리해 <a href="notes/15-helm.html">15. Helm</a>을 추가함. <a href="notes/11-kubeconfig-rbac.html">11</a>에는 hostname과 current-context의 차이, 지금 터미널이 controlplane인지 확인하는 법을 넣음. 시험 직전 체크리스트에 7개 추가. 새로 들어간 부분에는 <span class="badge">12/11 추가</span> 표시.</li>
-<li><strong>2026-12-08</strong>: Notion에 새로 올린 스크린샷 10장을 정리해 <a href="notes/14-crd.html">14. CRD · 커스텀 리소스</a>를 추가함. <a href="notes/08-service-ingress.html">08</a>에는 Service가 Pod 라벨로 연결되는 원리와 포트 정리를, <a href="notes/06-probe-deployment.html">06</a>에는 카나리 배포 개념과 랩을 넣음. 시험 직전 체크리스트에 7개 추가. 새로 들어간 부분에는 <span class="badge">12/08 추가</span> 표시.</li>
-<li><strong>2026-12-05</strong>: 노트를 Markdown에서 HTML로 옮김. Notion에 새로 올린 스크린샷 10장을 정리해 <a href="notes/12-admission-controller.html">12. Admission Controller · Webhook</a>, <a href="notes/13-api-versions.html">13. API 버전 · alpha API 켜기</a>를 추가하고, 01에 describe vs explain, 04와 11에 연결 링크를 넣음. 새로 들어간 부분에는 <span class="badge">12/05 추가</span> 표시.</li>
-<li><strong>2026-12-04</strong>: Notion Lab 페이지의 스크린샷 67장과 메모로 첫 정리.</li>
+<li><strong>2026-12-23</strong>: 노트 전체를 직접 쓴 설명과 예제로 다시 정리함. 카드를 "몰랐던 것 → 알게 된 것" 형식으로 새로 쓰고, 예제의 이름과 값도 새로 만듦.</li>
+<li><strong>2026-12-13</strong>: <a href="notes/17-troubleshooting.html">17. 트러블슈팅 · etcd</a>를 새로 만들고 <a href="notes/16-kustomize.html">16</a>을 크게 보강함. 01·04·06·08·09·10·11·14에도 주제별로 나눠 넣고, 시험 직전 체크리스트에 33개 추가.</li>
+<li><strong>2026-12-12</strong>: <a href="notes/16-kustomize.html">16. Kustomize</a> 추가. 체크리스트에 6개 추가.</li>
+<li><strong>2026-12-11</strong>: <a href="notes/15-helm.html">15. Helm</a> 추가. <a href="notes/11-kubeconfig-rbac.html">11</a>에 hostname과 current-context의 차이를 넣음. 체크리스트에 7개 추가.</li>
+<li><strong>2026-12-08</strong>: <a href="notes/14-crd.html">14. CRD · 커스텀 리소스</a> 추가. <a href="notes/08-service-ingress.html">08</a>에 Service와 Pod 라벨, 포트 정리를, <a href="notes/06-probe-deployment.html">06</a>에 카나리 배포를 넣음. 체크리스트에 7개 추가.</li>
+<li><strong>2026-12-05</strong>: 노트를 Markdown에서 HTML로 옮김. <a href="notes/12-admission-controller.html">12. Admission Controller · Webhook</a>, <a href="notes/13-api-versions.html">13. API 버전 · alpha API 켜기</a> 추가.</li>
+<li><strong>2026-12-04</strong>: 첫 정리.</li>
 </ul>
 </section>
 

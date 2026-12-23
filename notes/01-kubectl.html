@@ -30,10 +30,10 @@
 <li><a href="#kubectl-describe-vs-kubectl-explain">kubectl describe vs kubectl explain <span class="dot" title="12/05 추가"></span></a></li>
 <li><a href="#yaml-구조-객체와-리스트">YAML 구조: 객체와 리스트 <span class="dot" title="12/13 추가"></span></a></li>
 <li><a href="#시험-팁과-자동완성">시험 팁과 자동완성 <span class="dot" title="12/13 추가"></span></a></li>
-<li><a href="#cka-실습에서-자주-한-실수">CKA 실습에서 자주 한 실수 <span class="dot" title="12/13 추가"></span></a></li>
+<li><a href="#연습하면서-자주-한-실수">연습하면서 자주 한 실수 <span class="dot" title="12/13 추가"></span></a></li>
 </ol>
 </li>
-<li><a href="#labs">🧪 랩 오답</a>
+<li><a href="#labs">🧪 몰랐던 것 → 알게 된 것</a>
 </li>
 </ol>
 </details>
@@ -63,12 +63,12 @@ k exec -it deploy/web -- sh         <span class="c"># Deployment의 Pod 중 하�
 
 <section class="concept" id="kubectl-logs">
 <h3><code>kubectl logs</code></h3>
-<p><code>kubectl -n elastic-stack logs kibana</code> = <strong>elastic-stack 네임스페이스의 kibana Pod 로그</strong>(컨테이너가 stdout/stderr에 출력한 내용)를 보여 준다.</p>
-<div class="code"><pre><code>kubectl  -n elastic-stack   logs   kibana
+<p><code>kubectl -n shop-logs logs viewer</code> = <strong>shop-logs 네임스페이스의 viewer Pod 로그</strong>(컨테이너가 stdout/stderr에 출력한 내용)를 보여 준다.</p>
+<div class="code"><pre><code>kubectl  -n shop-logs   logs   viewer
          └ 네임스페이스      └ 로그  └ Pod 이름</code></pre></div>
 <ul>
-<li><code>-n</code>은 어디에 둬도 된다. <code>kubectl logs kibana -n elastic-stack</code>과 같다.</li>
-<li class="warn">⚠️ <code>-n</code>을 빼면 default 네임스페이스에서 찾아서 <code>Error from server (NotFound): pods "kibana" not found</code>. 시험에서 정말 자주 하는 실수.</li>
+<li><code>-n</code>은 어디에 둬도 된다. <code>kubectl logs viewer -n shop-logs</code>과 같다.</li>
+<li class="warn">⚠️ <code>-n</code>을 빼면 default 네임스페이스에서 찾아서 <code>Error from server (NotFound): pods "viewer" not found</code>. 시험에서 정말 자주 하는 실수.</li>
 </ul>
 <div class="table-wrap"><table>
 <thead><tr><th>옵션</th><th>의미</th></tr></thead>
@@ -77,7 +77,7 @@ k exec -it deploy/web -- sh         <span class="c"># Deployment의 Pod 중 하�
 <tr><td><code>--tail=20</code></td><td>마지막 20줄만</td></tr>
 <tr><td><code>-c sidecar</code></td><td>Pod 안에 컨테이너가 여러 개면 하나 지정</td></tr>
 <tr><td><code>--previous</code></td><td>재시작되기 전(죽은) 컨테이너의 로그</td></tr>
-<tr><td><code>deploy/kibana</code></td><td>Pod 이름 대신 Deployment로 지정 (그 Pod 중 하나의 로그)</td></tr>
+<tr><td><code>deploy/viewer</code></td><td>Pod 이름 대신 Deployment로 지정 (그 Pod 중 하나의 로그)</td></tr>
 </tbody>
 </table></div>
 </section>
@@ -87,20 +87,20 @@ k exec -it deploy/web -- sh         <span class="c"># Deployment의 Pod 중 하�
 <p>쉼표로 이어 붙인다. <strong>쉼표 앞뒤에 띄어쓰기를 하면 안 된다.</strong></p>
 <div class="code" data-lang="bash"><pre><code>k get deploy,svc,po
 k get deploy,rs,svc,po -o wide        <span class="c"># 노드와 IP까지</span>
-k get deploy,svc,po -n elastic-stack  <span class="c"># 특정 네임스페이스</span>
+k get deploy,svc,po -n shop-logs  <span class="c"># 특정 네임스페이스</span>
 k get deploy,svc,po -A                <span class="c"># 모든 네임스페이스</span>
 k get deploy,svc,po -l app=web        <span class="c"># 특정 라벨만</span>
 k get all
 k get all -A</code></pre></div>
 <p>출력은 리소스 종류별로 나뉘고, 이름 앞에 종류가 붙는다.</p>
 <div class="code"><pre><code>NAME                       READY   UP-TO-DATE   AVAILABLE   AGE
-deployment.apps/frontend   4/4     4            4           5m
+deployment.apps/web   4/4     4            4           5m
 
 NAME               TYPE        CLUSTER-IP    PORT(S)   AGE
-service/frontend   ClusterIP   10.96.12.34   80/TCP    5m
+service/web   ClusterIP   10.96.12.34   80/TCP    5m
 
 NAME                           READY   STATUS    RESTARTS   AGE
-pod/frontend-7b45cc55bc-pb4fj  1/1     Running   0          5m</code></pre></div>
+pod/web-7b45cc55bc-pb4fj  1/1     Running   0          5m</code></pre></div>
 <ul>
 <li class="tip">💡 <code>get all</code>은 이름과 달리 전부가 아니다. ConfigMap, Secret, PVC, Ingress, ServiceAccount, NetworkPolicy 등은 안 나온다.</li>
 </ul>
@@ -136,13 +136,13 @@ web-7b45cc55bc-pb4fj    1/1     Terminating         0          5m    <span class
 <div class="table-wrap"><table>
 <thead><tr><th>명령</th><th>하는 일</th><th>클러스터 변화</th></tr></thead>
 <tbody>
-<tr><td><code>k get po ubuntu-sleeper -o yaml &gt; ubuntu-sleeper.yaml</code></td><td>지금 돌고 있는 Pod의 설정을 <strong>파일로 저장</strong></td><td>없음 (읽기만 함)</td></tr>
-<tr><td><code>k replace --force -f ubuntu-sleeper.yaml</code></td><td>Pod를 <strong>지우고 파일 내용으로 다시 생성</strong></td><td>Pod가 새로 만들어짐</td></tr>
+<tr><td><code>k get po toolbox -o yaml &gt; toolbox.yaml</code></td><td>지금 돌고 있는 Pod의 설정을 <strong>파일로 저장</strong></td><td>없음 (읽기만 함)</td></tr>
+<tr><td><code>k replace --force -f toolbox.yaml</code></td><td>Pod를 <strong>지우고 파일 내용으로 다시 생성</strong></td><td>Pod가 새로 만들어짐</td></tr>
 </tbody>
 </table></div>
-<div class="code" data-lang="bash"><pre><code>k get po ubuntu-sleeper -o yaml &gt; ubuntu-sleeper.yaml   <span class="c"># 1. 파일로 받기</span>
-vi ubuntu-sleeper.yaml                                  <span class="c"># 2. 고치기</span>
-k replace --force -f ubuntu-sleeper.yaml                <span class="c"># 3. 지우고 다시 만들기</span></code></pre></div>
+<div class="code" data-lang="bash"><pre><code>k get po toolbox -o yaml &gt; toolbox.yaml   <span class="c"># 1. 파일로 받기</span>
+vi toolbox.yaml                                  <span class="c"># 2. 고치기</span>
+k replace --force -f toolbox.yaml                <span class="c"># 3. 지우고 다시 만들기</span></code></pre></div>
 <ul>
 <li class="tip">💡 왜 이렇게 하나: 실행 중인 Pod는 바꿀 수 있는 필드가 거의 없다(이미지 등 몇 개만 가능). <code>k edit po</code>로 securityContext나 command를 고치면 저장이 거부되고, 수정본이 <code>/tmp/kubectl-edit-xxxx.yaml</code>에 남는다. 그 파일로 <code>k replace --force -f /tmp/kubectl-edit-xxxx.yaml</code> 하면 된다.</li>
 </ul>
@@ -171,7 +171,7 @@ k replace --force -f ubuntu-sleeper.yaml                <span class="c"># 3. 지
 </tbody>
 </table></div>
 <div class="code" data-lang="bash"><pre><code><span class="c"># describe: 이미지, 노드, 상태, Events. Pod가 Pending이나 CrashLoopBackOff일 때 먼저 본다</span>
-k describe pod pod-with-defaults
+k describe pod web
 
 <span class="c"># explain: securityContext에 쓸 수 있는 필드 설명</span>
 k explain pod.spec.securityContext
@@ -207,11 +207,11 @@ k explain pod.spec --recursive                   <span class="c"># 하위 필드
 - <span class="k">image</span>: nginx     <span class="c"># 컨테이너 2: image만</span>
 - <span class="k">name</span>: sidecar    <span class="c"># 컨테이너 3: name만</span>
 - <span class="k">image</span>: busybox   <span class="c"># 컨테이너 4: image만</span></code></pre></div>
-<p><code>command</code>는 단어 하나하나가 항목이라 단어마다 <code>-</code>를 붙인다. 항목은 문자열이어야 하므로 숫자는 <code>"4800"</code>처럼 따옴표로 감싼다.</p>
+<p><code>command</code>는 단어 하나하나가 항목이라 단어마다 <code>-</code>를 붙인다. 항목은 문자열이어야 하므로 숫자는 <code>"3600"</code>처럼 따옴표로 감싼다.</p>
 <div class="code" data-lang="yaml"><pre><code><span class="k">command</span>:
 - sleep
-- "4800"
-<span class="c"># 한 줄 표기: command: ["sleep", "4800"]</span></code></pre></div>
+- "3600"
+<span class="c"># 한 줄 표기: command: ["sleep", "3600"]</span></code></pre></div>
 <div class="table-wrap"><table>
 <thead><tr><th>리스트 (<code>-</code> 사용)</th><th>객체 (<code>-</code> 없음)</th></tr></thead>
 <tbody>
@@ -240,7 +240,7 @@ k explain pod.spec.securityContext   <span class="c"># &lt;PodSecurityContext&gt
 <li><code>k api-resources</code>로 apiGroup, NAMESPACED, 축약형을 한 번에 본다.</li>
 <li>control plane 설정은 <code>/etc/kubernetes/manifests/</code>의 매니페스트를 grep한다 <a class="ref" href="17-troubleshooting.html#컨트롤-플레인-트러블슈팅">17</a></li>
 <li>실행 중인 Pod의 바꿀 수 없는 필드는 <code>k replace --force -f</code>로 다시 만든다 <a class="ref" href="#get--o-yaml--파일과-replace---force는-다른-명령">01</a></li>
-<li>Deployment를 바꾼 뒤에는 <code>k rollout status deploy &lt;이름&gt;</code>으로 새 Pod가 뜨는 것을 확인하고 Check를 누른다.</li>
+<li>Deployment를 바꾼 뒤에는 <code>k rollout status deploy &lt;이름&gt;</code>으로 새 Pod가 뜨는 것을 확인한다.</li>
 <li>에러 메시지 속 특이한 문자열(오타, 경로)로 설정 파일을 grep하면 고칠 줄이 바로 나온다.</li>
 <li>트러블슈팅은 그림(기대 상태)과 <code>k get</code>·<code>k describe</code>(실제 상태)를 연결 고리 단위로 비교한다 <a class="ref" href="17-troubleshooting.html#애플리케이션-연결-트러블슈팅">17</a></li>
 <li>필드 형식이 헷갈리면 <code>k explain &lt;리소스&gt;.&lt;필드&gt;</code>로 리스트(<code>[]</code>)인지 객체인지 본다 <a class="ref" href="#yaml-구조-객체와-리스트">01</a></li>
@@ -252,8 +252,8 @@ complete -o default -F __start_kubectl k</code></pre></div>
 <p><code>cluseterrole</code> 같은 오타로 명령이 실패하는 일은 탭 자동완성으로 줄인다.</p>
 </section>
 
-<section class="concept" id="cka-실습에서-자주-한-실수">
-<h3>CKA 실습에서 자주 한 실수 <span class="badge">12/13 추가</span></h3>
+<section class="concept" id="연습하면서-자주-한-실수">
+<h3>연습하면서 자주 한 실수 <span class="badge">12/13 추가</span></h3>
 <p>실수는 대부분 들여쓰기, 리소스 종류 혼동, 기존 리소스를 다루는 방식에서 나왔다. 오른쪽 번호를 누르면 그 노트의 설명으로 간다.</p>
 <div class="table-wrap"><table>
 <thead><tr><th>실수</th><th>바로잡기</th><th>노트</th></tr></thead>
@@ -262,7 +262,7 @@ complete -o default -F __start_kubectl k</code></pre></div>
 <tr><td><code>cluseterrole</code> 오타로 명령 실패</td><td>탭 자동완성 사용</td><td><a class="ref" href="#자동완성-설정">01</a></td></tr>
 <tr><td>clusterrolebinding을 describe해서 권한을 찾음</td><td>권한은 <code>k describe clusterrole &lt;이름&gt;</code></td><td><a class="ref" href="11-kubeconfig-rbac.html#cluster-admin-살펴보기">11</a></td></tr>
 <tr><td>cluster-admin을 <code>k get role</code>로 찾음</td><td>ClusterRole은 <code>k get clusterrole</code></td><td><a class="ref" href="11-kubeconfig-rbac.html#cluster-admin-살펴보기">11</a></td></tr>
-<tr><td>이전 문제 이름(michelle-binding, node-admin)이 남은 YAML을 그대로 씀</td><td><code>metadata.name</code>, <code>roleRef.name</code>을 문제와 대조</td><td><a class="ref" href="11-kubeconfig-rbac.html#권한-수정-vs-권한-추가">11</a></td></tr>
+<tr><td>복사해 온 이름이 남은 YAML을 그대로 씀</td><td><code>metadata.name</code>, <code>roleRef.name</code>을 지금 만들 이름과 대조</td><td><a class="ref" href="11-kubeconfig-rbac.html#권한-수정-vs-권한-추가">11</a></td></tr>
 <tr><td>유저 권한을 늘리려고 기존 바인딩을 수정</td><td>새 바인딩을 하나 더 생성</td><td><a class="ref" href="11-kubeconfig-rbac.html#권한-수정-vs-권한-추가">11</a></td></tr>
 <tr><td><code>volumes</code>를 컨테이너 항목 중간에 끼워 넣음</td><td>컨테이너가 끝난 뒤 <code>containers</code>와 같은 레벨</td><td><a class="ref" href="04-secret-resource-security.html#projected-volume으로-필요한-pod에만-토큰-넣기">04</a></td></tr>
 <tr><td>레지스트리 Secret을 basic-auth로 만듦</td><td><code>k create secret docker-registry</code></td><td><a class="ref" href="04-secret-resource-security.html#프라이빗-레지스트리-docker-registry-secret과-imagepullsecrets">04</a></td></tr>
@@ -278,15 +278,15 @@ complete -o default -F __start_kubectl k</code></pre></div>
 <tr><td>CRD의 shortName을 <code>k describe &lt;리소스&gt;</code>로 찾음</td><td><code>k describe crd &lt;이름&gt;</code> 또는 <code>k api-resources</code></td><td><a class="ref" href="14-crd.html#crd-조회-명령-describe-crd-vs-describe-pluralgroup">14</a></td></tr>
 <tr><td>static pod를 <code>k edit</code>로 고치려 함</td><td><code>/etc/kubernetes/manifests</code>의 파일 수정</td><td><a class="ref" href="17-troubleshooting.html#컨트롤-플레인-트러블슈팅">17</a></td></tr>
 <tr><td><code>crictl logs</code>에 예전 컨테이너 ID를 씀</td><td><code>crictl ps -a</code>로 최신 ID 확인</td><td><a class="ref" href="17-troubleshooting.html#crictl-노드의-컨테이너-런타임에-직접-묻기">17</a></td></tr>
-<tr><td>노드에 파일이 있으니 경로가 맞다고 판단</td><td>에러 속 경로는 컨테이너 기준이라 볼륨 연결을 확인</td><td><a class="ref" href="17-troubleshooting.html#실습에서-본-에러">17</a></td></tr>
+<tr><td>노드에 파일이 있으니 경로가 맞다고 판단</td><td>에러 속 경로는 컨테이너 기준이라 볼륨 연결을 확인</td><td><a class="ref" href="17-troubleshooting.html#매니페스트-오타와-에러">17</a></td></tr>
 </tbody>
 </table></div>
 </section>
 </section>
 
 <section class="part labs" id="labs">
-<h2>🧪 랩 오답</h2>
-<p>아직 없음. 새 오답은 <a href="../index.html#오답-추가하는-법">템플릿</a>대로 여기에 추가.</p>
+<h2>🧪 몰랐던 것 → 알게 된 것</h2>
+<p>아직 없음. 새로 배운 것은 <a href="../index.html#배운-것-추가하는-법">템플릿</a>대로 여기에 추가.</p>
 </section>
 
 <nav class="pager">

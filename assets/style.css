@@ -309,7 +309,7 @@ td code, th code { font-size: .86em; }
   white-space: nowrap;
 }
 
-/* ---------- 랩 오답 카드 ---------- */
+/* ---------- 배운 것 카드 ---------- */
 
 .part.labs > p { color: var(--muted); }
 

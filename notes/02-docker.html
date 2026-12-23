@@ -26,7 +26,7 @@
 <li><a href="#이미지컨테이너의-os-확인">이미지(컨테이너)의 OS 확인</a></li>
 </ol>
 </li>
-<li><a href="#labs">🧪 랩 오답</a>
+<li><a href="#labs">🧪 몰랐던 것 → 알게 된 것</a>
 </li>
 </ol>
 </details>
@@ -78,8 +78,8 @@ CMD ["java", "-jar", "app.jar"]    <span class="c"># 5</span></code></pre></div>
 <section class="concept" id="docker-build--t-이미지에-이름-붙이기">
 <h3><code>docker build -t</code>: 이미지에 이름 붙이기</h3>
 <p><code>-t</code>는 <code>--tag</code>의 줄임말로, 만들 이미지에 <strong>이름(과 태그)을 붙이는 옵션</strong>이다.</p>
-<div class="code" data-lang="bash"><pre><code>docker build -t webapp-color .
-docker build --tag webapp-color .    <span class="c"># 같은 뜻</span></code></pre></div>
+<div class="code" data-lang="bash"><pre><code>docker build -t shop-web .
+docker build --tag shop-web .    <span class="c"># 같은 뜻</span></code></pre></div>
 <p><code>-t</code>를 안 붙이면 이미지는 만들어지지만 <strong>이름 없는 이미지</strong>가 된다. ID로만 구분해야 해서 쓰기 불편하다.</p>
 <div class="code" data-lang="bash"><pre><code>docker build .
 docker images
@@ -98,28 +98,28 @@ docker images
 <h3>포트 매핑 <code>-p 호스트포트:컨테이너포트</code></h3>
 <p>호스트는 Docker가 돌아가는 컴퓨터이고, 컨테이너는 그 컴퓨터 안에 격리된 작은 공간이다. 둘은 <strong>네트워크가 분리돼 있어서 각자 포트 번호를 따로 가진다.</strong></p>
 <div class="code"><pre><code>호스트 (docker-host 서버)          <span class="n">← 밖에서 접속할 수 있는 컴퓨터</span>
-│  포트 8282 ──┐  -p 8282:8080 으로 뚫은 통로
+│  포트 9090 ──┐  -p 9090:8080 으로 뚫은 통로
 │              ▼
 └── 컨테이너 (격리된 공간)
        포트 8080  <span class="n">← 앱(app.py)이 듣고 있는 포트</span></code></pre></div>
-<div class="code" data-lang="bash"><pre><code>docker run -p 8282:8080 webapp-color</code></pre></div>
+<div class="code" data-lang="bash"><pre><code>docker run -p 9090:8080 shop-web</code></pre></div>
 <ul>
-<li><strong>앞이 호스트, 뒤가 컨테이너.</strong> 밖에서는 <code>호스트:8282</code>로 접속하고, 안에서는 앱이 8080을 듣고 있다.</li>
+<li><strong>앞이 호스트, 뒤가 컨테이너.</strong> 밖에서는 <code>호스트:9090</code>으로 접속하고, 안에서는 앱이 8080을 듣고 있다.</li>
 </ul>
 </section>
 
 <section class="concept" id="이미지컨테이너의-os-확인">
 <h3>이미지(컨테이너)의 OS 확인</h3>
 <div class="code" data-lang="bash"><pre><code>cat /etc/os-release                           <span class="c"># 컨테이너 안에서</span>
-docker run python:3.6 cat /etc/os-release     <span class="c"># 💡 이미지를 바로 띄워서 확인</span>
+docker run python:3.12 cat /etc/os-release     <span class="c"># 💡 이미지를 바로 띄워서 확인</span>
 k exec &lt;pod&gt; -- cat /etc/os-release           <span class="c"># 💡 Pod 안에서</span></code></pre></div>
 <p><code>NAME</code>, <code>VERSION</code> 줄을 보면 베이스 OS(Debian, Alpine 등)를 알 수 있다.</p>
 </section>
 </section>
 
 <section class="part labs" id="labs">
-<h2>🧪 랩 오답</h2>
-<p>아직 없음. 새 오답은 <a href="../index.html#오답-추가하는-법">템플릿</a>대로 여기에 추가.</p>
+<h2>🧪 몰랐던 것 → 알게 된 것</h2>
+<p>아직 없음. 새로 배운 것은 <a href="../index.html#배운-것-추가하는-법">템플릿</a>대로 여기에 추가.</p>
 </section>
 
 <nav class="pager">

@@ -35,7 +35,7 @@
     box.appendChild(button);
   });
 
-  // 정답 가리기: 오답 카드의 정답·이유를 흐리게, 누르면 하나씩 보임
+  // 정답 가리기: 카드의 "알게 된 것"을 흐리게, 누르면 하나씩 보임
   const quizButton = document.querySelector('.quiz-toggle');
   if (quizButton) {
     const apply = (on) => {
