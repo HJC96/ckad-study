@@ -29,7 +29,7 @@
 <li><a href="#-덧붙임-dockerfile--pod-필드-대응-시험-단골">💡 덧붙임: Dockerfile ↔ Pod 필드 대응 (시험 단골)</a></li>
 </ol>
 </li>
-<li><a href="#labs">🧪 랩 오답</a>
+<li><a href="#labs">🧪 몰랐던 것 → 알게 된 것</a>
 </li>
 </ol>
 </details>
@@ -111,7 +111,7 @@ echo hi &amp;&amp; sleep 1200
 <h3>기준은 "Pod 안이냐 밖이냐"가 아니다</h3>
 <p>헷갈렸던 질문: "Pod 안에서 실행되려면 <code>sh -c</code>를 해야 하고, 밖에서 실행되는 명령은 <code>sh -c</code> 없어도 된다는 말이야?" → <strong>아니다.</strong> 기준은 셸 문법을 쓰느냐다.</p>
 <div class="table-wrap"><table>
-<thead><tr><th></th><th>셸 문법 없음 (<code>sleep 1200</code>)</th><th>셸 문법 있음 (<code>echo hi &amp;&amp; sleep 10</code>)</th></tr></thead>
+<thead><tr><th></th><th>셸 문법 없음 (<code>sleep 1200</code>)</th><th>셸 문법 있음 (<code>echo hi &amp;&amp; sleep 300</code>)</th></tr></thead>
 <tbody>
 <tr><td>YAML <code>command</code></td><td><code>sh -c</code> 없어도 됨</td><td><strong><code>sh -c</code> 필요</strong></td></tr>
 <tr><td><code>k exec</code></td><td><code>sh -c</code> 없어도 됨</td><td><strong><code>sh -c</code> 필요</strong></td></tr>
@@ -148,14 +148,14 @@ k exec mypod -- sh -c 'echo $HOSTNAME'
 <tr><td><code>CMD</code></td><td><code>args</code></td><td>이미지 이름 뒤에 오는 인자</td></tr>
 </tbody>
 </table></div>
-<div class="code" data-lang="yaml"><pre><code><span class="c"># 이미지가 ENTRYPOINT ["sleep"], CMD ["5"] 라면</span>
+<div class="code" data-lang="yaml"><pre><code><span class="c"># 이미지가 ENTRYPOINT ["sleep"], CMD ["60"] 라면</span>
 <span class="k">spec</span>:
   <span class="k">containers</span>:
   - <span class="k">name</span>: ubuntu
-    <span class="k">image</span>: ubuntu-sleeper
-    <span class="k">args</span>: ["10"]        <span class="c"># CMD만 덮어씀 → sleep 10</span></code></pre></div>
+    <span class="k">image</span>: toolbox
+    <span class="k">args</span>: ["300"]        <span class="c"># CMD만 덮어씀 → sleep 300</span></code></pre></div>
 <ul>
-<li><code>args</code>, <code>command</code>의 값은 <strong>문자열 배열</strong>이다. 숫자도 따옴표로 감싼다(<code>["10"]</code>). <code>[10]</code>이라고 쓰면 에러.</li>
+<li><code>args</code>, <code>command</code>의 값은 <strong>문자열 배열</strong>이다. 숫자도 따옴표로 감싼다(<code>["300"]</code>). <code>[300]</code>이라고 쓰면 에러.</li>
 <li>명령형으로 만들 때:</li>
 </ul>
 <div class="code" data-lang="bash"><pre><code>k run nginx --image=nginx -- &lt;arg1&gt; &lt;arg2&gt;              <span class="c"># 기본 command는 그대로, args만 지정</span>
@@ -164,8 +164,8 @@ k run nginx --image=nginx --command -- &lt;cmd&gt; &lt;arg1&gt;     <span class=
 </section>
 
 <section class="part labs" id="labs">
-<h2>🧪 랩 오답</h2>
-<p>아직 없음. 새 오답은 <a href="../index.html#오답-추가하는-법">템플릿</a>대로 여기에 추가.</p>
+<h2>🧪 몰랐던 것 → 알게 된 것</h2>
+<p>아직 없음. 새로 배운 것은 <a href="../index.html#배운-것-추가하는-법">템플릿</a>대로 여기에 추가.</p>
 </section>
 
 <nav class="pager">

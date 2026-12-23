@@ -26,10 +26,10 @@
 <li><a href="#mutating--validating-웹훅이-끼어드는-시점">Mutating · Validating 웹훅이 끼어드는 시점 <span class="dot" title="12/05 추가"></span></a></li>
 </ol>
 </li>
-<li><a href="#labs">🧪 랩 오답</a>
+<li><a href="#labs">🧪 몰랐던 것 → 알게 된 것</a>
 <ol>
-<li><a href="#webhook-rules가-뜻하는-것-그리고-웹훅이-호출되는-경우"><span class="tag">Webhook</span> rules가 뜻하는 것, 그리고 웹훅이 호출되는 경우 <span class="dot" title="12/05 추가"></span></a></li>
-<li><a href="#webhook-웹훅-서버용-tls-secret-만들기"><span class="tag">Webhook</span> 웹훅 서버용 TLS Secret 만들기 <span class="dot" title="12/05 추가"></span></a></li>
+<li><a href="#lab-webhook-rules"><span class="tag">Webhook</span> 웹훅은 rules에 적힌 요청에만 호출된다 <span class="dot" title="12/05 추가"></span></a></li>
+<li><a href="#lab-tls-secret"><span class="tag">Webhook</span> TLS Secret은 명령어로 만든다 <span class="dot" title="12/05 추가"></span></a></li>
 </ol>
 </li>
 </ol>
@@ -59,7 +59,7 @@ Pod 생성 (정보는 최종적으로 etcd에 저장)</code></pre></div>
 <thead><tr><th>관문</th><th>판단 기준</th><th>예</th></tr></thead>
 <tbody>
 <tr><td>인증</td><td>요청한 사람이 누구인가</td><td>인증서의 CN, 토큰</td></tr>
-<tr><td>인가 (RBAC)</td><td>역할에 이 작업 권한이 있나. 규칙은 <strong>API 수준까지만</strong></td><td>역할 developer, Pod list·get·create, 이름 blue·orange만, 네임스페이스로 제한</td></tr>
+<tr><td>인가 (RBAC)</td><td>역할에 이 작업 권한이 있나. 규칙은 <strong>API 수준까지만</strong></td><td>역할 app-dev, Pod list·get·create, 이름 shop-settings만, 네임스페이스로 제한</td></tr>
 <tr><td>Admission</td><td>요청 <strong>내용</strong>이 규칙에 맞나</td><td>사내 레지스트리 이미지만, <code>latest</code> 태그 금지, root 실행 거부, 메타데이터에 레이블 필수</td></tr>
 </tbody>
 </table></div>
@@ -121,72 +121,34 @@ etcd 저장 (Pod 객체가 생성됨)
 </section>
 
 <section class="part labs" id="labs">
-<h2>🧪 랩 오답</h2>
-<article class="lab" id="webhook-rules가-뜻하는-것-그리고-웹훅이-호출되는-경우">
-<h3><span class="tag">Webhook</span> <code>rules</code>가 뜻하는 것, 그리고 웹훅이 호출되는 경우 <span class="badge">12/05 추가</span></h3>
+<h2>🧪 몰랐던 것 → 알게 된 것</h2>
+<article class="lab" id="lab-webhook-rules">
+<h3><span class="tag">Webhook</span> 웹훅은 rules에 적힌 요청에만 호출된다 <span class="badge">12/05 추가</span></h3>
 <ul>
-<li class="situation"><p><strong>상황</strong>: <code>webhook-demo</code> 네임스페이스의 <code>webhook-server</code>를 호출하는 MutatingWebhookConfiguration 랩. 이 웹훅이 정확히 언제 동작하는지 헷갈렸다.</p></li>
-<li class="answer"><p><strong>정답</strong>: <strong>Pod 생성(CREATE) 요청이 들어왔을 때, Pod가 etcd에 저장되기 전에</strong> 웹훅 서버의 <code>/mutate</code>가 호출된다.</p>
+<li class="situation"><p><strong>몰랐던 것</strong>: Pod용 웹훅을 걸어 두면 Deployment를 만들거나 Pod를 지울 때도 불리는 줄 알았다.</p></li>
+<li class="answer"><p><strong>알게 된 것</strong>: <code>rules</code>의 네 칸이 <strong>모두 맞는 요청</strong>에만 불린다. 아래는 "core 그룹 v1의 Pod를 만들 때"만이다.</p>
 <div class="code" data-lang="yaml"><pre><code><span class="k">rules</span>:
-  - <span class="k">operations</span>: ["CREATE"]   <span class="c"># 생성할 때</span>
-    <span class="k">apiGroups</span>: [""]          <span class="c"># core 그룹의</span>
-    <span class="k">apiVersions</span>: ["v1"]      <span class="c"># v1 버전</span>
-    <span class="k">resources</span>: ["pods"]      <span class="c"># Pod를</span></code></pre></div></li>
-<li><p><strong>헷갈리기 쉬운 경우</strong>:</p>
-<div class="table-wrap"><table>
-<thead><tr><th>상황</th><th>웹훅 호출</th></tr></thead>
-<tbody>
-<tr><td>Pod 직접 생성</td><td>O</td></tr>
-<tr><td>Deployment 생성</td><td>Deployment 요청 자체에는 X</td></tr>
-<tr><td>그 Deployment 때문에 ReplicaSet 컨트롤러가 Pod 생성</td><td>O (결국 Pod CREATE 요청이니까)</td></tr>
-<tr><td>Pod 수정(UPDATE) / 삭제(DELETE)</td><td>X (<code>operations</code>에 CREATE만 있음)</td></tr>
-<tr><td>설정 적용 전에 이미 있던 Pod</td><td>X</td></tr>
-</tbody>
-</table></div></li>
-<li><p><strong>웹훅 서버가 죽어 있다면?</strong>: 이 YAML에는 <code>failurePolicy</code>가 없어서 v1의 기본값 <strong><code>Fail</code></strong>이 적용된다. API 서버가 웹훅 호출에 실패하면 <strong>Pod 생성도 거부</strong>된다. <code>Ignore</code>로 두면 호출에 실패해도 생성이 계속된다.</p></li>
-<li><p class="tip">💡 <code>rules</code>가 들어가는 위치 (뼈대 예시):</p>
-<div class="code" data-lang="yaml"><pre><code><span class="k">apiVersion</span>: admissionregistration.k8s.io/v1
-<span class="k">kind</span>: MutatingWebhookConfiguration
-<span class="k">metadata</span>:
-  <span class="k">name</span>: demo-webhook
-<span class="k">webhooks</span>:
-- <span class="k">name</span>: webhook-server.webhook-demo.svc
-  <span class="k">clientConfig</span>:
-    <span class="k">service</span>:
-      <span class="k">name</span>: webhook-server        <span class="c"># 호출할 웹훅 서버의 Service</span>
-      <span class="k">namespace</span>: webhook-demo
-      <span class="k">path</span>: /mutate
-    <span class="k">caBundle</span>: &lt;CA 인증서 base64&gt;
-  <span class="k">rules</span>:
-  - <span class="k">operations</span>: ["CREATE"]
-    <span class="k">apiGroups</span>: [""]
-    <span class="k">apiVersions</span>: ["v1"]
-    <span class="k">resources</span>: ["pods"]
-  <span class="k">failurePolicy</span>: Fail             <span class="c"># 생략하면 Fail</span>
-  <span class="k">sideEffects</span>: None
-  <span class="k">admissionReviewVersions</span>: ["v1"]</code></pre></div></li>
+- <span class="k">operations</span>: ["CREATE"]
+  <span class="k">apiGroups</span>: [""]
+  <span class="k">apiVersions</span>: ["v1"]
+  <span class="k">resources</span>: ["pods"]
+<span class="k">failurePolicy</span>: Fail    <span class="c"># 생략해도 Fail</span></code></pre></div>
+<ul>
+<li>Deployment를 만드는 요청 자체에는 안 불린다. 하지만 그 뒤 ReplicaSet이 <strong>Pod를 만들 때</strong> 불린다.</li>
+<li>Pod를 고치거나 지울 때는 안 불린다. 이미 떠 있던 Pod에도 소급되지 않는다.</li>
+<li>웹훅 서버가 죽어 있으면 <code>Fail</code>은 Pod 생성까지 거부하고, <code>Ignore</code>는 그냥 통과시킨다.</li>
+</ul></li>
 </ul>
 </article>
 
-<article class="lab" id="webhook-웹훅-서버용-tls-secret-만들기">
-<h3><span class="tag">Webhook</span> 웹훅 서버용 TLS Secret 만들기 <span class="badge">12/05 추가</span></h3>
+<article class="lab" id="lab-tls-secret">
+<h3><span class="tag">Webhook</span> TLS Secret은 명령어로 만든다 <span class="badge">12/05 추가</span></h3>
 <ul>
-<li class="situation"><p><strong>상황</strong>: <code>webhook-demo</code> 네임스페이스에 웹훅 서버가 쓸 TLS Secret을 만드는 단계. 인증서와 키 파일은 이미 만들어져 있다. Notion 메모: "밑에 명령어로 secret 만들자".</p></li>
-<li class="answer"><p><strong>정답</strong>: YAML을 직접 쓰지 말고 <code>kubectl create secret tls</code>로 만든다.</p>
-<div class="code" data-lang="bash"><pre><code>kubectl -n webhook-demo create secret tls &lt;secret 이름&gt; \
-  --cert=&lt;인증서 파일 경로&gt; \
-  --key=&lt;키 파일 경로&gt;</code></pre></div></li>
-<li class="why"><p><strong>왜</strong>: <code>kubernetes.io/tls</code> 타입은 <code>tls.crt</code>와 <code>tls.key</code> 두 key가 반드시 있어야 하고, API 서버가 이 key가 있는지 검사한다. 명령형으로 만들면 파일을 읽어 base64로 넣는 것까지 알아서 해 준다.</p></li>
-<li><p>YAML로 쓰면 이런 모양이다 (값은 base64):</p>
-<div class="code" data-lang="yaml"><pre><code><span class="k">apiVersion</span>: v1
-<span class="k">kind</span>: Secret
-<span class="k">metadata</span>:
-  <span class="k">name</span>: secret-tls
-<span class="k">type</span>: kubernetes.io/tls
-<span class="k">data</span>:
-  <span class="k">tls.crt</span>: &lt;base64로 인코딩한 인증서&gt;
-  <span class="k">tls.key</span>: &lt;base64로 인코딩한 키&gt;</code></pre></div></li>
-<li><p class="tip">💡 TLS 인증서를 <code>Opaque</code> 타입에 넣어도 쓸 수는 있다. 하지만 <code>kubernetes.io/tls</code> 타입을 쓰면 형식이 통일되고 필수 key 검사도 받는다. Secret 타입 전체는 <a href="04-secret-resource-security.html#secret의-type">04. Secret</a> 참고.</p></li>
+<li class="situation"><p><strong>몰랐던 것</strong>: 인증서와 키를 직접 base64로 바꿔 YAML에 붙여 넣어야 하는 줄 알았다.</p></li>
+<li class="answer"><p><strong>알게 된 것</strong>: 파일 경로만 주면 된다. <code>kubernetes.io/tls</code> 타입에 꼭 필요한 <code>tls.crt</code>, <code>tls.key</code> 두 key도 알아서 채워진다.</p>
+<div class="code" data-lang="bash"><pre><code>k create secret tls shop-tls -n shop --cert=./shop.crt --key=./shop.key
+k describe secret shop-tls -n shop       <span class="c"># Type과 key 두 개 확인</span></code></pre></div></li>
+<li><p>API 서버는 HTTPS로만 웹훅을 부르기 때문에 웹훅 서버에도 이런 인증서가 필요하다. Secret 타입 전체는 <a href="04-secret-resource-security.html#secret의-type">04. Secret</a>.</p></li>
 </ul>
 </article>
 </section>

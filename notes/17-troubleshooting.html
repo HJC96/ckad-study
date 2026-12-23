@@ -27,7 +27,7 @@
 <li><a href="#etcd-접속-주소와-포트">etcd 접속 주소와 포트 <span class="dot" title="12/13 추가"></span></a></li>
 </ol>
 </li>
-<li><a href="#labs">🧪 랩 오답</a>
+<li><a href="#labs">🧪 몰랐던 것 → 알게 된 것</a>
 </li>
 </ol>
 </details>
@@ -43,22 +43,22 @@
 <h2>개념</h2>
 <section class="concept" id="애플리케이션-연결-트러블슈팅">
 <h3>애플리케이션 연결 트러블슈팅 <span class="badge">12/13 추가</span></h3>
-<p>요청 경로를 따라가며 리소스 사이의 연결 고리가 <strong>아키텍처 그림(기대 상태)과 실제 상태에서 같은지</strong> 비교한다. 그림은 정답이고, <code>k get</code>·<code>k describe</code> 결과가 실제다.</p>
-<p>2-tier 실습 앱의 경로:</p>
+<p>요청 경로를 따라가며 리소스 사이의 연결 고리가 <strong>구성 그림(기대 상태)과 실제 상태에서 같은지</strong> 비교한다. 그림은 정답이고, <code>k get</code>·<code>k describe</code> 결과가 실제다.</p>
+<p>웹과 DB로 된 예시 앱의 경로:</p>
 <ol>
-<li>사용자 → web-service (nodePort 30081 → 8080)</li>
-<li>web-service → webapp-mysql Pod (8080)</li>
-<li>webapp-mysql → mysql-service (3306)</li>
-<li>mysql-service → mysql Pod (3306)</li>
+<li>사용자 → shop-web-svc (nodePort 30100 → 8080)</li>
+<li>shop-web-svc → shop-web Pod (8080)</li>
+<li>shop-web → shop-db-svc (5432)</li>
+<li>shop-db-svc → shop-db Pod (5432)</li>
 </ol>
 <div class="table-wrap"><table>
 <thead><tr><th>비교할 짝 A</th><th>짝 B</th><th>어긋났을 때 증상</th></tr></thead>
 <tbody>
-<tr><td>Deployment env의 <code>DB_Host</code></td><td>Service 이름</td><td>이름을 못 찾음 (unknown host)</td></tr>
+<tr><td>Deployment env의 <code>DB_HOST</code></td><td>Service 이름</td><td>이름을 못 찾음 (unknown host)</td></tr>
 <tr><td>Service <code>selector</code></td><td>Pod <code>labels</code></td><td>Endpoints가 <code>&lt;none&gt;</code></td></tr>
 <tr><td>Service <code>targetPort</code></td><td>컨테이너가 실제로 듣는 포트</td><td>연결 거부</td></tr>
 <tr><td>Service <code>nodePort</code></td><td>외부 접속 주소</td><td>브라우저에서 접속 안 됨</td></tr>
-<tr><td><code>DB_User</code>·<code>DB_Password</code></td><td>mysql Pod의 계정 설정(env)</td><td>Access denied</td></tr>
+<tr><td><code>DB_USER</code>·<code>DB_PASSWORD</code></td><td>shop-db Pod의 계정 설정(env)</td><td>Access denied</td></tr>
 </tbody>
 </table></div>
 <ul>
@@ -70,15 +70,15 @@
 <div class="table-wrap"><table>
 <thead><tr><th>궁금한 것</th><th>명령어</th></tr></thead>
 <tbody>
-<tr><td>앱이 내는 에러</td><td><code>k logs deploy/webapp-mysql -n alpha</code></td></tr>
+<tr><td>앱이 내는 에러</td><td><code>k logs deploy/shop-web -n shop</code></td></tr>
 <tr><td>Pod가 왜 안 뜨나</td><td><code>k describe pod &lt;이름&gt;</code>, <code>k get events --sort-by=.lastTimestamp</code></td></tr>
 <tr><td>Service가 Pod를 찾았나</td><td><code>k get endpoints</code></td></tr>
-<tr><td>그 이름이 있나</td><td>임시 Pod에서 <code>nslookup mysql-service</code></td></tr>
-<tr><td>그 포트로 연결되나</td><td>임시 Pod에서 <code>nc -zv mysql-service 3306</code></td></tr>
-<tr><td>화면이 정상인가</td><td>노드에서 <code>curl http://localhost:30081</code></td></tr>
+<tr><td>그 이름이 있나</td><td>임시 Pod에서 <code>nslookup shop-db-svc</code></td></tr>
+<tr><td>그 포트로 연결되나</td><td>임시 Pod에서 <code>nc -zv shop-db-svc 5432</code></td></tr>
+<tr><td>화면이 정상인가</td><td>노드에서 <code>curl http://localhost:30100</code></td></tr>
 </tbody>
 </table></div>
-<div class="code" data-lang="bash"><pre><code>k config set-context --current --namespace=alpha   <span class="c"># 네임스페이스 고정</span>
+<div class="code" data-lang="bash"><pre><code>k config set-context --current --namespace=shop   <span class="c"># 네임스페이스 고정</span>
 k run tmp --rm -it --image=busybox -- sh           <span class="c"># 임시 Pod (exit하면 삭제)</span></code></pre></div>
 <h4 id="deployment와-service의-역할">Deployment와 Service의 역할</h4>
 <div class="table-wrap"><table>
@@ -86,7 +86,7 @@ k run tmp --rm -it --image=busybox -- sh           <span class="c"># 임시 Pod 
 <tbody>
 <tr><td>질문</td><td>어떤 Pod를 어떻게 실행할까?</td><td>그 Pod에 어떻게 찾아갈까?</td></tr>
 <tr><td>포트</td><td><code>containerPort</code>: 앱이 듣는 포트 표시</td><td><code>port</code> → <code>targetPort</code>: 받은 요청을 Pod의 어느 포트로 보낼지</td></tr>
-<tr><td>접속 대상</td><td>env의 <code>DB_Host</code>: 앱이 접속할 주소 (Service 이름)</td><td>고정 이름과 ClusterIP 제공</td></tr>
+<tr><td>접속 대상</td><td>env의 <code>DB_HOST</code>: 앱이 접속할 주소 (Service 이름)</td><td>고정 이름과 ClusterIP 제공</td></tr>
 </tbody>
 </table></div>
 <ul>
@@ -118,14 +118,14 @@ k run tmp --rm -it --image=busybox -- sh           <span class="c"># 임시 Pod 
   | grep -A10 -i "last state"
 crictl ps -a | grep controller   <span class="c"># 최신 컨테이너 ID</span>
 crictl logs &lt;컨테이너ID&gt;
-grep -rn "XXXX" /etc/kubernetes/manifests/
+grep -rn "controller-manger" /etc/kubernetes/manifests/
 k get pods -n kube-system -w     <span class="c"># 1/1 Running 확인</span></code></pre></div>
-<h4 id="실습에서-본-에러">실습에서 본 에러</h4>
+<h4 id="매니페스트-오타와-에러">매니페스트 오타와 에러</h4>
 <div class="table-wrap"><table>
-<thead><tr><th>실습에서 본 에러</th><th>원인</th><th>고친 곳</th></tr></thead>
+<thead><tr><th>에러 예</th><th>원인</th><th>고친 곳</th></tr></thead>
 <tbody>
-<tr><td><code>exec: "kube-schedulerrrr": executable file not found in $PATH</code></td><td>실행 파일 이름 오타</td><td><code>command</code> 첫 줄 → <code>kube-scheduler</code></td></tr>
-<tr><td><code>stat /etc/kubernetes/controller-manager-XXXX.conf: no such file or directory</code></td><td>kubeconfig 경로 오타</td><td><code>--kubeconfig</code> → <code>/etc/kubernetes/controller-manager.conf</code></td></tr>
+<tr><td><code>exec: "kube-schedular": executable file not found in $PATH</code></td><td>실행 파일 이름 오타</td><td><code>command</code> 첫 줄 → <code>kube-scheduler</code></td></tr>
+<tr><td><code>stat /etc/kubernetes/controller-manger.conf: no such file or directory</code></td><td>kubeconfig 경로 오타</td><td><code>--kubeconfig</code> → <code>/etc/kubernetes/controller-manager.conf</code></td></tr>
 <tr><td><code>open /etc/kubernetes/pki/ca.crt: no such file or directory</code> (노드에는 파일 있음)</td><td>인증서 폴더를 연결하는 볼륨 경로가 틀림</td><td><code>k8s-certs</code> 볼륨의 <code>hostPath.path</code> → <code>/etc/kubernetes/pki</code></td></tr>
 </tbody>
 </table></div>
@@ -206,7 +206,7 @@ journalctl -u kubelet --no-pager | tail -20
 journalctl -u kubelet -f   <span class="c"># 실시간</span></code></pre></div>
 <ul>
 <li>로그가 <code>Eviction manager: monitoring loop exiting err="context canceled"</code>로 끝나고 이후 기록이 없으면, 에러가 아니라 kubelet이 <strong>종료 신호를 받고 멈춘 것</strong>이다.</li>
-<li>실습 로그에 5분마다 반복된 <code>Failed to get disk map ... md0</code> 경고는 노드가 Ready이던 동안에도 나왔다. NotReady의 원인이 아니었다.</li>
+<li>로그에 반복되던 <code>Failed to get disk map ... md0</code> 경고는 노드가 Ready이던 동안에도 나왔다. NotReady의 원인이 아니었다.</li>
 </ul>
 <h4 id="kubelet-설정-파일">kubelet 설정 파일</h4>
 <div class="table-wrap"><table>
@@ -243,17 +243,17 @@ journalctl -u kubelet -f   <span class="c"># 실시간</span></code></pre></div>
 </tbody>
 </table></div>
 <ul>
-<li>"etcd에 접근하는 주소"를 물으면 클라이언트 입장이므로 2379다. 2380이 붙은 보기는 바로 지운다.</li>
-<li>실습 출력의 <code>--listen-client-urls=https://127.0.0.1:2379,https://10.244.162.180:2379</code>는 etcd가 요청을 받는 주소가 두 개라는 뜻이다.</li>
+<li>"etcd에 접근하는 주소"는 클라이언트 입장이므로 2379다.</li>
+<li>출력의 <code>--listen-client-urls=https://127.0.0.1:2379,https://10.0.0.11:2379</code>는 etcd가 요청을 받는 주소가 두 개라는 뜻이다.</li>
 <li>etcd는 static pod이고 호스트 네트워크를 쓴다. 그래서 Pod IP가 곧 노드 IP이고, 노드 안에서는 127.0.0.1로 접근된다.</li>
-<li class="warn">⚠️ 10.96.0.1은 보통 <code>kubernetes</code> Service(API 서버)의 ClusterIP다. etcd가 아니다. Service 대역은 클러스터마다 달라서 다른 실습 클러스터에서는 172.20.0.1이었다.</li>
+<li class="warn">⚠️ 10.96.0.1은 보통 <code>kubernetes</code> Service(API 서버)의 ClusterIP다. etcd가 아니다. Service 대역은 클러스터마다 다르다.</li>
 </ul>
 <p>설정은 매니페스트에서 바로 찾는다.</p>
 <div class="code" data-lang="bash"><pre><code>grep listen-client /etc/kubernetes/manifests/etcd.yaml
 grep etcd-servers /etc/kubernetes/manifests/kube-apiserver.yaml
 <span class="c"># ↑ API 서버가 붙는 etcd 주소</span></code></pre></div>
-<p>etcd 백업 문제에서는 이 주소와 인증서 경로를 그대로 쓴다.</p>
-<div class="code" data-lang="bash"><pre><code>ETCDCTL_API=3 etcdctl snapshot save /opt/backup.db \
+<p>etcd를 백업할 때는 이 주소와 인증서 경로를 그대로 쓴다.</p>
+<div class="code" data-lang="bash"><pre><code>ETCDCTL_API=3 etcdctl snapshot save /var/backups/etcd-snapshot.db \
   --endpoints=https://127.0.0.1:2379 \
   --cacert=/etc/kubernetes/pki/etcd/ca.crt \
   --cert=/etc/kubernetes/pki/etcd/server.crt \
@@ -271,8 +271,8 @@ grep etcd-servers /etc/kubernetes/manifests/kube-apiserver.yaml
 </section>
 
 <section class="part labs" id="labs">
-<h2>🧪 랩 오답</h2>
-<p>아직 없음. 새 오답은 <a href="../index.html#오답-추가하는-법">템플릿</a>대로 여기에 추가.</p>
+<h2>🧪 몰랐던 것 → 알게 된 것</h2>
+<p>아직 없음. 새로 배운 것은 <a href="../index.html#배운-것-추가하는-법">템플릿</a>대로 여기에 추가.</p>
 </section>
 
 <nav class="pager">

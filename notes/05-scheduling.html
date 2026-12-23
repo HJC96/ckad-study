@@ -24,11 +24,11 @@
 <li><a href="#affinity-pod를-어느-노드에-띄울지-정하는-규칙">Affinity: Pod를 어느 노드에 띄울지 정하는 규칙</a></li>
 </ol>
 </li>
-<li><a href="#labs">🧪 랩 오답</a>
+<li><a href="#labs">🧪 몰랐던 것 → 알게 된 것</a>
 <ol>
-<li><a href="#taint-taint를-견디는-pod-bee-만들기--mortein이-뭔지-헷갈림"><span class="tag">Taint</span> taint를 견디는 Pod bee 만들기 — mortein이 뭔지 헷갈림</a></li>
-<li><a href="#node-affinity-blue-deployment를-node01에만--체크-3개-실패"><span class="tag">Node Affinity</span> blue Deployment를 node01에만 — 체크 3개 실패</a></li>
-<li><a href="#node-affinity-red-deployment를-controlplane에만--operator는-뭘-써야-하나"><span class="tag">Node Affinity</span> red Deployment를 controlplane에만 — operator는 뭘 써야 하나?</a></li>
+<li><a href="#lab-taint-name"><span class="tag">Taint</span> taint의 key와 value는 예약어가 아니다</a></li>
+<li><a href="#lab-affinity-place"><span class="tag">Node Affinity</span> affinity를 넣었는데도 아무 노드에나 뜬다</a></li>
+<li><a href="#lab-affinity-exists"><span class="tag">Node Affinity</span> 값이 비어 있는 라벨은 Exists로 고른다</a></li>
 </ol>
 </li>
 </ol>
@@ -59,25 +59,25 @@
 <tr><td><code>NoExecute</code></td><td>💡 새로 안 받는 것은 물론, 이미 떠 있는 Pod도 쫓아냄</td></tr>
 </tbody>
 </table></div>
-<div class="code" data-lang="bash"><pre><code>k taint nodes node01 spray=mortein:NoSchedule     <span class="c"># taint 걸기</span>
-k taint nodes node01 spray=mortein:NoSchedule-    <span class="c"># 💡 풀기 (끝에 -)</span>
+<div class="code" data-lang="bash"><pre><code>k taint nodes node01 team=data:NoSchedule     <span class="c"># taint 걸기</span>
+k taint nodes node01 team=data:NoSchedule-    <span class="c"># 💡 풀기 (끝에 -)</span>
 k describe node node01 | grep -i taints           <span class="c"># 💡 확인</span></code></pre></div>
 <ul>
-<li><code>mortein</code>은 특별한 예약어가 아니라 <strong>그냥 taint의 value</strong>다. 문제 만든 사람이 붙인 임의의 이름(원래 살충제 브랜드라서 "spray=mortein"으로 재미있게 지은 것).</li>
+<li><code>data</code>는 특별한 예약어가 아니라 <strong>그냥 taint의 value</strong>다. 노드를 관리하는 사람이 붙인 이름.</li>
 </ul>
 <p>toleration은 Pod의 <code>spec</code> 아래, <code>containers</code>와 같은 높이에 쓴다.</p>
 <div class="code" data-lang="yaml"><pre><code><span class="k">apiVersion</span>: v1
 <span class="k">kind</span>: Pod
 <span class="k">metadata</span>:
-  <span class="k">name</span>: bee
+  <span class="k">name</span>: report
 <span class="k">spec</span>:
   <span class="k">containers</span>:
-  - <span class="k">name</span>: bee
+  - <span class="k">name</span>: report
     <span class="k">image</span>: nginx
   <span class="k">tolerations</span>:
-  - <span class="k">key</span>: spray
+  - <span class="k">key</span>: team
     <span class="k">operator</span>: Equal
-    <span class="k">value</span>: mortein
+    <span class="k">value</span>: data
     <span class="k">effect</span>: NoSchedule</code></pre></div>
 <ul>
 <li class="warn">⚠️ toleration은 "그 노드에 <strong>갈 수 있다</strong>"는 허용일 뿐, "<strong>반드시 그 노드로 간다</strong>"는 뜻이 아니다. 특정 노드로 보내려면 nodeSelector나 nodeAffinity를 따로 써야 한다.</li>
@@ -86,7 +86,7 @@ k describe node node01 | grep -i taints           <span class="c"># 💡 확인<
 
 <section class="concept" id="affinity-pod를-어느-노드에-띄울지-정하는-규칙">
 <h3>Affinity: Pod를 어느 노드에 띄울지 정하는 규칙</h3>
-<p>스케줄러가 Pod를 배치할 때 이 규칙을 보고 노드를 고른다. 회사 자리 배치에서 "이 직원은 3층에 앉혀 주세요"라고 요청하는 것과 같다. 노드가 층이고, 노드의 라벨(<code>color=blue</code>)이 "3층"이라는 이름표다.</p>
+<p>스케줄러가 Pod를 배치할 때 이 규칙을 보고 노드를 고른다. 회사 자리 배치에서 "이 직원은 3층에 앉혀 주세요"라고 요청하는 것과 같다. 노드가 층이고, 노드의 라벨(<code>disk=ssd</code>)이 "3층"이라는 이름표다.</p>
 <div class="table-wrap"><table>
 <thead><tr><th>종류</th><th>기준</th><th>예시</th></tr></thead>
 <tbody>
@@ -106,7 +106,7 @@ k describe node node01 | grep -i taints           <span class="c"># 💡 확인<
 <tr><td><code>preferred...</code></td><td><strong>가능하면</strong> 조건에 맞는 노드에</td><td>아무 노드에나 뜸</td></tr>
 </tbody>
 </table></div>
-<p><code>IgnoredDuringExecution</code>은 이미 실행 중인 Pod는 건드리지 않는다는 뜻이다. 나중에 노드에서 <code>color=blue</code> 라벨을 떼도 그 위의 Pod는 쫓겨나지 않는다.</p>
+<p><code>IgnoredDuringExecution</code>은 이미 실행 중인 Pod는 건드리지 않는다는 뜻이다. 나중에 노드에서 <code>disk=ssd</code> 라벨을 떼도 그 위의 Pod는 쫓겨나지 않는다.</p>
 <h4 id="affinity를-쓰는-위치">affinity를 쓰는 위치</h4>
 <p>Deployment라면 <code>spec.template.spec</code> 안에, <strong><code>containers</code>와 같은 들여쓰기</strong>로 넣는다.</p>
 <div class="code" data-lang="yaml"><pre><code><span class="k">spec</span>:
@@ -120,10 +120,10 @@ k describe node node01 | grep -i taints           <span class="c"># 💡 확인<
           <span class="k">requiredDuringSchedulingIgnoredDuringExecution</span>:
             <span class="k">nodeSelectorTerms</span>:
             - <span class="k">matchExpressions</span>:
-              - <span class="k">key</span>: color
+              - <span class="k">key</span>: disk
                 <span class="k">operator</span>: In
                 <span class="k">values</span>:
-                - blue
+                - ssd
       <span class="k">containers</span>:
       - <span class="k">name</span>: nginx
         <span class="k">image</span>: nginx</code></pre></div>
@@ -142,58 +142,38 @@ k describe node node01 | grep -i taints           <span class="c"># 💡 확인<
 </section>
 
 <section class="part labs" id="labs">
-<h2>🧪 랩 오답</h2>
-<article class="lab" id="taint-taint를-견디는-pod-bee-만들기--mortein이-뭔지-헷갈림">
-<h3><span class="tag">Taint</span> taint를 견디는 Pod <code>bee</code> 만들기 — <code>mortein</code>이 뭔지 헷갈림</h3>
+<h2>🧪 몰랐던 것 → 알게 된 것</h2>
+<article class="lab" id="lab-taint-name">
+<h3><span class="tag">Taint</span> taint의 key와 value는 예약어가 아니다</h3>
 <ul>
-<li class="situation"><strong>상황</strong>: 노드에 <code>spray=mortein:NoSchedule</code> taint가 걸려 있고, 그 taint를 견디는 Pod <code>bee</code>(nginx)를 만드는 문제.</li>
-<li><strong>헷갈린 점</strong>: <code>mortein</code>이 무슨 특별한 값인 줄 알았다.</li>
-<li class="answer"><strong>정답</strong>: 그냥 taint의 value. 체크 항목 5개(이미지 nginx, key spray, value mortein, effect NoSchedule, Running)에 그대로 대응한다.</li>
+<li class="situation"><p><strong>몰랐던 것</strong>: taint의 value에 들어간 단어가 Kubernetes가 정해 둔 특별한 값인 줄 알았다.</p></li>
+<li class="answer"><p><strong>알게 된 것</strong>: key와 value는 라벨처럼 <strong>내가 짓는 이름</strong>이다. 정해져 있는 것은 effect 세 가지(<code>NoSchedule</code>, <code>PreferNoSchedule</code>, <code>NoExecute</code>)뿐이다. toleration은 노드에 걸린 key, value, effect를 그대로 옮겨 적으면 된다.</p>
+<div class="code" data-lang="bash"><pre><code>k taint nodes node01 team=data:NoSchedule
+k describe node node01 | grep -i taints   <span class="c"># team=data:NoSchedule → toleration에 옮겨 적기</span></code></pre></div></li>
 </ul>
-<div class="code" data-lang="bash"><pre><code>k run bee --image=nginx --dry-run=client -o yaml &gt; bee.yaml   <span class="c"># 1. yaml 뼈대 생성</span>
-<span class="c"># bee.yaml의 spec: 아래에 tolerations 추가 (위 개념 참고)</span>
-k apply -f bee.yaml                                            <span class="c"># 2. 적용</span>
-k get pod bee                                                  <span class="c">#    확인</span></code></pre></div>
 </article>
 
-<article class="lab" id="node-affinity-blue-deployment를-node01에만--체크-3개-실패">
-<h3><span class="tag">Node Affinity</span> <code>blue</code> Deployment를 node01에만 — 체크 3개 실패</h3>
+<article class="lab" id="lab-affinity-place">
+<h3><span class="tag">Node Affinity</span> affinity를 넣었는데도 아무 노드에나 뜬다</h3>
 <ul>
-<li class="situation"><strong>상황</strong>: 채점에서 Name 항목만 통과하고 나머지 세 개(NodeAffinity, key, value)가 실패.</li>
-<li><strong>원인</strong>: blue Deployment에 <strong>affinity 설정이 아직 없다.</strong> affinity가 없거나 엉뚱한 위치에 들어가 있는 경우.</li>
-<li><strong>풀이</strong>:</li>
+<li class="situation"><p><strong>몰랐던 것</strong>: Deployment에 affinity를 적으면 끝인 줄 알았다. 어디에 적는지, 노드에 라벨이 있는지는 신경 쓰지 않았다.</p></li>
+<li class="answer"><p><strong>알게 된 것</strong>: 확인할 곳은 두 군데다. 노드에 그 <strong>라벨</strong>이 있어야 하고, affinity는 Pod 템플릿의 <code>spec</code>(<code>containers</code>와 같은 들여쓰기) 안에 있어야 한다.</p>
+<div class="code" data-lang="bash"><pre><code>k label node node01 disk=ssd
+k get nodes -L disk                               <span class="c"># 라벨을 열로 보기</span>
+k get deploy web -o jsonpath='{.spec.template.spec.affinity}'   <span class="c"># 비어 있으면 위치가 틀린 것</span>
+k get po -l app=web -o wide                       <span class="c"># NODE 열 확인</span></code></pre></div></li>
 </ul>
-<div class="code" data-lang="bash"><pre><code><span class="c"># 1. node01에 라벨 붙이기</span>
-k label node node01 color=blue
-k get node node01 --show-labels | grep color     <span class="c"># 확인</span>
-
-<span class="c"># 2. Deployment에 affinity 추가 (spec.template.spec 안, containers와 같은 들여쓰기)</span>
-k edit deploy blue
-
-<span class="c"># 3. 확인</span>
-k get deploy blue -o yaml | grep -A10 affinity   <span class="c"># 설정이 들어갔는지</span>
-k get po -o wide                                 <span class="c"># NODE 열이 전부 node01인지</span></code></pre></div>
 </article>
 
-<article class="lab" id="node-affinity-red-deployment를-controlplane에만--operator는-뭘-써야-하나">
-<h3><span class="tag">Node Affinity</span> <code>red</code> Deployment를 controlplane에만 — operator는 뭘 써야 하나?</h3>
+<article class="lab" id="lab-affinity-exists">
+<h3><span class="tag">Node Affinity</span> 값이 비어 있는 라벨은 Exists로 고른다</h3>
 <ul>
-<li class="situation"><strong>상황</strong>: nginx 이미지, replicas 2인 <code>red</code> Deployment를 controlplane 노드에만 띄우는 문제. 라벨 키 <code>node-role.kubernetes.io/control-plane</code>은 이미 controlplane에 붙어 있다.</li>
-<li><strong>헷갈린 점</strong>: operator에 무슨 값을 넣어야 하나?</li>
-<li class="answer"><strong>정답</strong>: <strong><code>Exists</code></strong>. 이 라벨은 <strong>값이 비어 있는 라벨</strong>이다.</li>
-</ul>
-<div class="code" data-lang="bash"><pre><code>k get node controlplane --show-labels
-<span class="c"># ...,node-role.kubernetes.io/control-plane=,...</span>
-<span class="c">#                                          ↑ = 뒤가 비어 있음</span></code></pre></div>
-<ul>
-<li><code>In</code>은 "값이 이것 중 하나"를 검사하는데, 비교할 값이 없다. 그래서 "이 키가 있기만 하면 된다"는 <code>Exists</code>를 쓴다.</li>
-</ul>
+<li class="situation"><p><strong>몰랐던 것</strong>: control plane 노드의 라벨은 <code>=</code> 뒤가 비어 있다. <code>In</code>에 무슨 값을 적어야 할지 몰랐다.</p></li>
+<li class="answer"><p><strong>알게 된 것</strong>: 값을 비교할 게 없으니 "키가 있기만 하면 된다"는 <code>Exists</code>를 쓴다. <code>values</code>는 적지 않는다.</p>
 <div class="code" data-lang="yaml"><pre><code>- <span class="k">matchExpressions</span>:
   - <span class="k">key</span>: node-role.kubernetes.io/control-plane
-    <span class="k">operator</span>: Exists            <span class="c"># values는 쓰지 않는다</span></code></pre></div>
-<ul>
-<li class="tip">💡 뼈대는 <code>k create deploy red --image=nginx --replicas=2 --dry-run=client -o yaml &gt; red.yaml</code>로 빠르게.</li>
-<li class="tip">💡 대상 노드에 <code>NoSchedule</code> taint가 있으면 affinity만으로는 Pending이 된다. <code>k describe node controlplane | grep -i taints</code>로 확인하고, 필요하면 toleration도 추가.</li>
+    <span class="k">operator</span>: Exists</code></pre></div></li>
+<li><p class="warn">⚠️ control plane에는 보통 <code>NoSchedule</code> taint도 걸려 있다. affinity만 맞추면 Pending이니 toleration도 같이 넣는다.</p></li>
 </ul>
 </article>
 </section>
