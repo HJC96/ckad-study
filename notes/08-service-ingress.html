@@ -33,6 +33,8 @@
 <li><a href="#labs">🧪 몰랐던 것 → 알게 된 것</a>
 <ol>
 <li><a href="#lab-find-controller"><span class="tag">Ingress</span> Ingress Controller를 이름만으로 단정하지 않기</a></li>
+<li><a href="#lab-three-labels"><span class="tag">라벨</span> 같은 라벨이 세 번 나오는데 무엇이 다른가 <span class="dot" title="12/25 추가"></span></a></li>
+<li><a href="#lab-ingressclass"><span class="tag">Ingress</span> IngressClass는 Ingress와 다른 리소스다 <span class="dot" title="12/25 추가"></span></a></li>
 </ol>
 </li>
 </ol>
@@ -392,6 +394,37 @@ rewrite-target: / 가 있으면
 k get ingressclass                       <span class="c"># CONTROLLER 열: 어떤 프로그램이 처리하나</span>
 k get deploy &lt;이름&gt; -n &lt;ns&gt; -o jsonpath='{..image}{"\n"}'</code></pre></div></li>
 <li><p>이름이 <code>my-app</code>이어도 이미지가 Traefik이면 Ingress Controller일 가능성이 높다. Traefik은 실행 옵션에 Ingress를 읽는 provider가 켜져 있는지도 본다.</p></li>
+</ul>
+</article>
+
+<article class="lab" id="lab-three-labels">
+<h3><span class="tag">라벨</span> 같은 라벨이 세 번 나오는데 무엇이 다른가 <span class="badge">12/25 추가</span></h3>
+<ul>
+<li class="situation"><p><strong>몰랐던 것</strong>: Deployment YAML에 똑같은 라벨이 세 번 나와서 위쪽 라벨과 아래쪽 라벨의 차이를 몰랐다.</p></li>
+<li class="answer"><p><strong>알게 된 것</strong>: 붙는 대상이 다르다. 셋이 같아 보이는 건 <code>k create deploy</code>가 같은 값을 넣어 주기 때문이다.</p>
+<ul>
+<li><code>metadata.labels</code>: Deployment 자신의 이름표. <code>k get deploy -l</code>로 찾을 때 쓴다. 나머지 둘과 달라도 된다.</li>
+<li><code>selector.matchLabels</code>: 내가 관리할 Pod를 찾는 조건. 아래 Pod 라벨에 들어 있어야 하고, 안 맞으면 <code>`selector` does not match template `labels`</code>로 거부된다.</li>
+<li><code>template.metadata.labels</code>: 만들어지는 Pod에 붙는 이름표. Service가 보는 것도 이것이다.</li>
+</ul>
+<p>YAML 전체는 위 <a href="#service는-pod의-라벨로-연결된다">Service는 Pod의 라벨로 연결된다</a>.</p></li>
+</ul>
+</article>
+
+<article class="lab" id="lab-ingressclass">
+<h3><span class="tag">Ingress</span> IngressClass는 Ingress와 다른 리소스다 <span class="badge">12/25 추가</span></h3>
+<ul>
+<li class="situation"><p><strong>몰랐던 것</strong>: 이미 있는 IngressClass를 쓰려고 <code>k get ingress</code>를 쳤는데 아무것도 안 나왔다.</p></li>
+<li class="answer"><p><strong>알게 된 것</strong>: <code>k get ingress</code>는 규칙을, <code>k get ingressclass</code>는 규칙을 처리할 컨트롤러의 이름표를 보여 준다. 규칙을 아직 안 만들었으면 앞의 것이 비어 있는 게 정상이다.</p>
+<div class="code" data-lang="bash"><pre><code>k get ingressclass                            <span class="c"># 네임스페이스가 없는 리소스라 -n이 필요 없다</span>
+k create ingress shop --class=&lt;NAME 열의 값&gt; \
+  --rule="shop.com/order*=order-svc:80"
+k get ingress                                 <span class="c"># CLASS 열 확인</span></code></pre></div>
+<ul>
+<li>Ingress Controller는 실제로 요청을 받는 프로그램, IngressClass는 그 컨트롤러를 가리키는 이름표, Ingress는 라우팅 규칙이다.</li>
+<li class="warn">⚠️ 없는 이름을 <code>--class</code>에 써도 Ingress는 에러 없이 만들어진다. 처리할 컨트롤러가 없어서 동작만 안 한다.</li>
+<li>규칙의 포트는 Service의 <code>port</code>다. <code>targetPort</code>나 접속할 때 쓰는 nodePort가 아니다.</li>
+</ul></li>
 </ul>
 </article>
 </section>

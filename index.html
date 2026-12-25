@@ -30,11 +30,11 @@
 <a class="card" href="notes/01-kubectl.html"><span class="num">01</span><span class="title">kubectl 기본기</span><span class="kw">exec, logs, 여러 리소스 한 번에 get, -w, Pod의 네임스페이스 찾기, replace --force, expose, describe vs explain, YAML 객체와 리스트, 시험 팁·자동완성, 연습하면서 자주 한 실수</span><span class="badge">12/13 추가</span></a>
 <a class="card" href="notes/02-docker.html"><span class="num">02</span><span class="title">Docker</span><span class="kw">Dockerfile 빌드 vs 실행, docker build -t, -p 포트 매핑, /etc/os-release</span></a>
 <a class="card" href="notes/03-command-shell.html"><span class="num">03</span><span class="title">command · args · 셸</span><span class="kw">sh -c, 셸 문법, k exec + $변수 함정, ENTRYPOINT/CMD ↔ command/args</span></a>
-<a class="card" href="notes/04-secret-resource-security.html"><span class="num">04</span><span class="title">Secret · 리소스 · 보안 설정</span><span class="kw">data vs stringData, Secret type, Mi vs M, capabilities(SYS_TIME), docker-registry Secret·imagePullSecrets, securityContext(runAsUser, 컨테이너 우선), automountServiceAccountToken, projected 토큰</span><span class="badge">12/13 추가</span></a>
+<a class="card" href="notes/04-secret-resource-security.html"><span class="num">04</span><span class="title">Secret · 리소스 · 보안 설정</span><span class="kw">data vs stringData, Secret type, Mi vs M, capabilities(SYS_TIME), docker-registry Secret·imagePullSecrets, securityContext(runAsUser, 컨테이너 우선), automountServiceAccountToken, projected 토큰</span><span class="badge">12/25 추가</span></a>
 <a class="card" href="notes/05-scheduling.html"><span class="num">05</span><span class="title">스케줄링: taint/toleration, nodeAffinity</span><span class="kw">taint 효과, toleration, affinity 종류, operator: Exists</span></a>
-<a class="card" href="notes/06-probe-deployment.html"><span class="num">06</span><span class="title">Probe · Deployment</span><span class="kw">readiness vs liveness, READY 4/4, RollingUpdate vs Recreate, maxSurge 올림·maxUnavailable 내림, 카나리 배포 트래픽 비율</span><span class="badge">12/13 추가</span></a>
-<a class="card" href="notes/07-job.html"><span class="num">07</span><span class="title">Job</span><span class="kw">backoffLimit, completions, parallelism</span></a>
-<a class="card" href="notes/08-service-ingress.html"><span class="num">08</span><span class="title">Service · Ingress</span><span class="kw">Deployment/Service/Ingress 역할, selector ↔ Pod 라벨, containerPort vs port/targetPort, ClusterIP vs NodePort, Ingress Controller 찾기, IngressClass, rewrite-target</span><span class="badge">12/13 추가</span></a>
+<a class="card" href="notes/06-probe-deployment.html"><span class="num">06</span><span class="title">Probe · Deployment</span><span class="kw">readiness vs liveness, READY 4/4, RollingUpdate vs Recreate, maxSurge 올림·maxUnavailable 내림, 카나리 배포 트래픽 비율, startupProbe, set image의 =</span><span class="badge">12/25 추가</span></a>
+<a class="card" href="notes/07-job.html"><span class="num">07</span><span class="title">Job</span><span class="kw">backoffLimit, completions, parallelism, Pod 라벨과 selector</span><span class="badge">12/25 추가</span></a>
+<a class="card" href="notes/08-service-ingress.html"><span class="num">08</span><span class="title">Service · Ingress</span><span class="kw">Deployment/Service/Ingress 역할, selector ↔ Pod 라벨, containerPort vs port/targetPort, ClusterIP vs NodePort, Ingress Controller 찾기, IngressClass, rewrite-target</span><span class="badge">12/25 추가</span></a>
 <a class="card" href="notes/09-networkpolicy.html"><span class="num">09</span><span class="title">NetworkPolicy</span><span class="kw">Ingress/Egress, 화이트리스트, ping(ICMP), egress to: + DNS 53, AND vs OR, CNI 지원, Service와의 차이</span><span class="badge">12/13 추가</span></a>
 <a class="card" href="notes/10-storage.html"><span class="num">10</span><span class="title">스토리지: PV · PVC · StorageClass</span><span class="kw">볼륨과 데이터 보존(emptyDir·hostPath), PV/PVC 바인딩 규칙, accessModes, reclaim policy, PV 상태·claimRef, pvc-protection, StorageClass</span><span class="badge">12/13 추가</span></a>
 <a class="card" href="notes/11-kubeconfig-rbac.html"><span class="num">11</span><span class="title">kubeconfig · RBAC · 사용자</span><span class="kw">context, Role/RoleBinding, apiGroups: [""], ClusterRole, 401 vs 403, can-i --as, hostname vs current-context, subjects/roleRef, 조합별 적용 범위, 권한 수정 vs 추가</span><span class="badge">12/13 추가</span></a>
@@ -73,19 +73,24 @@
 <li>securityContext의 user는 Linux uid다. 컨테이너 레벨이 Pod 레벨보다 우선하고, <code>capabilities</code>는 컨테이너 레벨에만 쓴다 <span class="badge">12/13</span> <a class="ref" href="notes/04-secret-resource-security.html#securitycontext-어떤-linux-계정으로-실행하나">04</a></li>
 <li><code>whoami</code>가 <code>cannot find name for user ID 2000</code>을 내도 2000으로 잘 실행 중이다. <code>id</code>로 확인 <span class="badge">12/13</span> <a class="ref" href="notes/04-secret-resource-security.html#securitycontext-어떤-linux-계정으로-실행하나">04</a></li>
 <li>SA 토큰은 ServiceAccount 최상위의 <code>automountServiceAccountToken: false</code>로 끄고, 필요한 Pod에만 projected volume으로 넣는다. <code>volumes</code>는 <code>containers</code>와 같은 레벨 <span class="badge">12/13</span> <a class="ref" href="notes/04-secret-resource-security.html#projected-volume으로-필요한-pod에만-토큰-넣기">04</a></li>
+<li><code>serviceAccountName</code>은 Deployment의 <code>spec</code>이 아니라 <code>spec.template.spec</code> 아래. <code>k set serviceaccount deploy &lt;이름&gt; &lt;SA&gt;</code>가 빠르다 <span class="badge">12/25</span> <a class="ref" href="notes/04-secret-resource-security.html#deployment에-serviceaccount-붙이기">04</a></li>
 </ol>
 
 <h3>스케줄링 · 배포</h3>
-<ol start="17">
+<ol start="18">
 <li>toleration은 "그 노드에 가도 된다"는 허락일 뿐, 그 노드로 <strong>보내지는</strong> 않는다. 보내려면 nodeAffinity <a class="ref" href="notes/05-scheduling.html">05</a></li>
 <li>값이 빈 라벨(<code>node-role.kubernetes.io/control-plane=</code>)은 <code>operator: Exists</code> <a class="ref" href="notes/05-scheduling.html">05</a></li>
 <li>readiness 실패 = 트래픽만 끊김(재시작 없음), liveness 실패 = 컨테이너 재시작 <a class="ref" href="notes/06-probe-deployment.html">06</a></li>
 <li>카나리 배포에서 각 버전의 트래픽 비율은 Pod 수 비율이다. 전체 10개 중 1개만 v2면 약 10% <span class="badge">12/08</span> <a class="ref" href="notes/06-probe-deployment.html#카나리-배포-service-하나-뒤에-deployment-두-개">06</a></li>
 <li>롤링 업데이트 중에는 replicas가 1이어도 잠깐 Pod가 2개다(maxSurge는 올림, maxUnavailable은 내림). 이름 가운데 해시가 다르면 다른 ReplicaSet <span class="badge">12/13</span> <a class="ref" href="notes/06-probe-deployment.html#롤링-업데이트-maxsurge와-maxunavailable-계산">06</a></li>
+<li><code>k set image deploy &lt;이름&gt; &lt;컨테이너&gt;=&lt;이미지&gt;</code>. <code>=</code> 대신 <code>:</code>를 쓰면 Deployment를 못 찾는다는 에러가 난다 <span class="badge">12/25</span> <a class="ref" href="notes/06-probe-deployment.html#lab-set-image-equals">06</a></li>
+<li>종료 중인 Pod는 maxSurge 계산에 안 들어가서 <code>k get po</code>에는 더 많이 보인다. 끝났는지는 <code>k rollout status</code> <span class="badge">12/25</span> <a class="ref" href="notes/06-probe-deployment.html#lab-rollout-count">06</a></li>
+<li>startup은 한 번 성공할 때까지만 돈다. <code>initialDelaySeconds</code>는 세 probe가 모두 쓰는 필드 <span class="badge">12/25</span> <a class="ref" href="notes/06-probe-deployment.html#startupprobe와-initialdelayseconds">06</a></li>
+<li>Job은 총 성공 횟수가 <code>completions</code>, 동시 개수가 <code>parallelism</code>. Pod 라벨은 <code>template.metadata.labels</code>에 쓰고 <code>selector</code>는 쓰지 않는다 <span class="badge">12/25</span> <a class="ref" href="notes/07-job.html#lab-job-labels">07</a></li>
 </ol>
 
 <h3>네트워크</h3>
-<ol start="22">
+<ol start="27">
 <li>Service는 Deployment를 모른다. selector로 <strong>Pod 라벨</strong>을 찾을 뿐이다. Endpoints가 비어 있으면 selector와 라벨이 안 맞는 것: <code>k get ep &lt;svc&gt;</code>, <code>k get po --show-labels</code> <span class="badge">12/08</span> <a class="ref" href="notes/08-service-ingress.html#service는-pod의-라벨로-연결된다">08</a></li>
 <li>트래픽 규칙은 Service의 <code>port</code>(입구)와 <code>targetPort</code>(Pod로 넘길 포트)다. Deployment의 <code>containerPort</code>는 빠져도 동작하는 메모 <span class="badge">12/08</span> <a class="ref" href="notes/08-service-ingress.html#포트는-어디에-적나-containerport-vs-porttargetport">08</a></li>
 <li>NetworkPolicy에 <code>ports:</code>가 있으면 그 포트만 열린다. ping(ICMP)도 막힌다 <a class="ref" href="notes/09-networkpolicy.html">09</a></li>
@@ -95,10 +100,11 @@
 <li><code>k get svc</code>의 <code>80:30100/TCP</code>는 port 80, nodePort 30100이다. targetPort는 describe로 본다. <code>k expose</code>로는 nodePort를 못 정하니 YAML이나 <code>k create service nodeport --node-port</code> <span class="badge">12/13</span> <a class="ref" href="notes/08-service-ingress.html#service-타입-clusterip-vs-nodeport">08</a></li>
 <li>NetworkPolicy 규칙끼리는 OR, 한 규칙 안의 <code>to</code>와 <code>ports</code>는 AND. 정책이 선택하지 않은 Pod는 전부 허용 <span class="badge">12/13</span> <a class="ref" href="notes/09-networkpolicy.html#networkpolicy-기본-동작과-describe-읽기">09</a></li>
 <li>NetworkPolicy 축약형은 <code>netpol</code>이고 <code>k create</code>로는 못 만든다. CNI가 지원해야 동작한다(Flannel은 차단 안 됨) <span class="badge">12/13</span> <a class="ref" href="notes/09-networkpolicy.html#networkpolicy-기본-동작과-describe-읽기">09</a></li>
+<li><code>ingressClassName</code>에 넣을 이름은 <code>k get ingressclass</code>로 찾는다. <code>k get ingress</code>는 규칙 목록이다 <span class="badge">12/25</span> <a class="ref" href="notes/08-service-ingress.html#lab-ingressclass">08</a></li>
 </ol>
 
 <h3>스토리지</h3>
-<ol start="31">
+<ol start="37">
 <li>PV 바인딩에 이름은 상관없다. 용량·accessModes·storageClassName 등이 맞아야 한다. Pending PVC는 describe의 <code>Access Modes:</code>가 비어 있으니 <code>-o yaml</code>로 본다 <a class="ref" href="notes/10-storage.html">10</a></li>
 <li>Pod가 쓰고 있는 PVC는 지워도 <code>Terminating</code>에서 멈춘다(pvc-protection). Pod를 지워야 끝난다 <a class="ref" href="notes/10-storage.html">10</a></li>
 <li>데이터가 남는 범위는 실제 저장 위치가 정한다. emptyDir은 Pod를 지우면 사라지고, hostPath는 그 노드에만 남는다. PV/PVC라고 더 오래 남지 않는다 <span class="badge">12/13</span> <a class="ref" href="notes/10-storage.html#볼륨과-데이터-보존">10</a></li>
@@ -108,7 +114,7 @@
 </ol>
 
 <h3>권한 · API 서버</h3>
-<ol start="37">
+<ol start="43">
 <li>Role의 <code>apiGroups: [""]</code>는 core 그룹(pods, configmaps, secrets…). nodes·PV처럼 네임스페이스가 없는 리소스는 ClusterRole로 <a class="ref" href="notes/11-kubeconfig-rbac.html">11</a></li>
 <li>Kubernetes에는 사용자 객체가 없다. 인증 실패는 401, 권한 없음은 403 <a class="ref" href="notes/11-kubeconfig-rbac.html#인증401과-인가403">11</a></li>
 <li><code>k auth can-i ... --as &lt;이름&gt;</code>은 이름에 오타가 있어도 에러 없이 <code>no</code>가 나온다 <a class="ref" href="notes/11-kubeconfig-rbac.html">11</a></li>
@@ -126,7 +132,7 @@
 </ol>
 
 <h3>CRD</h3>
-<ol start="51">
+<ol start="57">
 <li>CRD 이름은 <code>&lt;plural&gt;.&lt;group&gt;</code>, CR의 <code>apiVersion</code>은 <code>&lt;group&gt;/&lt;version&gt;</code>. CRD 자체는 항상 cluster-scoped이고, <code>scope</code>는 CR의 범위다 <span class="badge">12/08</span> <a class="ref" href="notes/14-crd.html#crd-yaml-구조">14</a></li>
 <li>CRD를 먼저 apply해야 CR이 만들어진다. 순서가 바뀌면 <code>no matches for kind</code> 에러 <span class="badge">12/08</span> <a class="ref" href="notes/14-crd.html#crd와-cr-종류-등록과-객체-생성">14</a></li>
 <li><code>k get all</code>에는 CR도 ConfigMap도 안 나온다. <code>k get &lt;plural 또는 shortName&gt;</code>으로 직접 조회한다 <span class="badge">12/08</span> <a class="ref" href="notes/14-crd.html#k-get-all에-cr이-안-나오는-이유">14</a></li>
@@ -135,7 +141,7 @@
 </ol>
 
 <h3>Helm</h3>
-<ol start="56">
+<ol start="62">
 <li><code>helm repo add</code>는 클러스터가 아니라 helm을 실행한 컴퓨터에 주소를 적고 목록표(<code>index.yaml</code>)를 받는다. 차트(tgz)는 install·pull 때 받고, 이미지는 worker 노드가 받는다 <span class="badge">12/11</span> <a class="ref" href="notes/15-helm.html#helm-repo-add는-무엇을-하나">15</a></li>
 <li><code>helm pull &lt;차트&gt; --version &lt;버전&gt; --untar --untardir &lt;폴더&gt;</code>는 받아서 풀기만 한다. 설치는 안 한다 <span class="badge">12/11</span> <a class="ref" href="notes/15-helm.html#lab-chart-version">15</a></li>
 <li>차트 버전이 안 보이면 <code>helm repo update</code> → <code>helm search repo &lt;차트&gt; --versions</code> → 그래도 없으면 <code>oci://registry-1.docker.io/bitnamicharts/&lt;차트&gt;</code>에서 받는다 <span class="badge">12/11</span> <a class="ref" href="notes/15-helm.html#lab-chart-version">15</a></li>
@@ -145,7 +151,7 @@
 </ol>
 
 <h3>Kustomize</h3>
-<ol start="62">
+<ol start="68">
 <li><code>kubectl apply -k</code>는 폴더를 받는다. 그 안의 <code>kustomization.yaml</code>(또는 <code>.yml</code>, <code>Kustomization</code>)만 읽고, 이름은 바꿀 수 없고 폴더당 하나 <span class="badge">12/12</span> <a class="ref" href="notes/16-kustomize.html#kubectl-apply--k는-폴더를-받는다">16</a></li>
 <li><code>kubectl kustomize &lt;폴더&gt;</code>(= <code>kustomize build</code>)는 최종 YAML 출력만 한다. 적용될 결과는 이걸로 확인 <span class="badge">12/12</span> <a class="ref" href="notes/16-kustomize.html#kustomize-build와-kubectl-kustomize-출력만-한다">16</a></li>
 <li>클러스터에 가는 건 원본 파일 값이 아니라 patch까지 적용한 결과다. replicas나 라벨을 볼 때는 <code>patches</code>와 따로 뺀 patch 파일까지 본다 <span class="badge">12/12</span> <a class="ref" href="notes/16-kustomize.html#lab-patch-result">16</a></li>
@@ -161,7 +167,7 @@
 </ol>
 
 <h3>트러블슈팅</h3>
-<ol start="74">
+<ol start="80">
 <li>앱 연결은 요청 경로의 짝을 하나씩 비교한다: env <code>DB_HOST</code> ↔ Service 이름, selector ↔ Pod 라벨, targetPort ↔ 컨테이너가 듣는 포트, nodePort ↔ 접속 주소 <span class="badge">12/13</span> <a class="ref" href="notes/17-troubleshooting.html#애플리케이션-연결-트러블슈팅">17</a></li>
 <li>Service 이름은 수정할 수 없다. <code>-o yaml</code>로 뽑아 이름을 바꾸고, 기존 Service를 지운 뒤 apply <span class="badge">12/13</span> <a class="ref" href="notes/17-troubleshooting.html#애플리케이션-연결-트러블슈팅">17</a></li>
 <li>컨트롤 플레인 컴포넌트는 static pod다. <code>k edit</code>가 아니라 <code>/etc/kubernetes/manifests</code>의 파일을 고치고, 백업은 그 폴더 밖에 둔다 <span class="badge">12/13</span> <a class="ref" href="notes/17-troubleshooting.html#컨트롤-플레인-트러블슈팅">17</a></li>
@@ -203,6 +209,7 @@
 <section id="업데이트-기록">
 <h2>업데이트 기록</h2>
 <ul class="history">
+<li><strong>2026-12-25</strong>: 라벨이 붙는 세 자리와 IngressClass(<a href="notes/08-service-ingress.html#lab-three-labels">08</a>), Job의 completions·parallelism과 Pod 라벨(<a href="notes/07-job.html#lab-completions-parallelism">07</a>), startupProbe, <code>set image</code> 형식, 롤링 업데이트 중 Pod 수, 블루/그린 selector(<a href="notes/06-probe-deployment.html#startupprobe와-initialdelayseconds">06</a>), serviceAccountName 자리(<a href="notes/04-secret-resource-security.html#deployment에-serviceaccount-붙이기">04</a>)를 더함. 체크리스트에 6개 추가.</li>
 <li><strong>2026-12-23</strong>: 노트 전체를 직접 쓴 설명과 예제로 다시 정리함. 카드를 "몰랐던 것 → 알게 된 것" 형식으로 새로 쓰고, 예제의 이름과 값도 새로 만듦.</li>
 <li><strong>2026-12-13</strong>: <a href="notes/17-troubleshooting.html">17. 트러블슈팅 · etcd</a>를 새로 만들고 <a href="notes/16-kustomize.html">16</a>을 크게 보강함. 01·04·06·08·09·10·11·14에도 주제별로 나눠 넣고, 시험 직전 체크리스트에 33개 추가.</li>
 <li><strong>2026-12-12</strong>: <a href="notes/16-kustomize.html">16. Kustomize</a> 추가. 체크리스트에 6개 추가.</li>
