@@ -27,6 +27,8 @@
 <li><a href="#labs">🧪 몰랐던 것 → 알게 된 것</a>
 <ol>
 <li><a href="#lab-job-logs"><span class="tag">Job</span> Job의 Pod가 여러 개면 k logs는 하나만 보여 준다</a></li>
+<li><a href="#lab-completions-parallelism"><span class="tag">Job</span> "총 몇 번"과 "동시에 몇 개"는 다른 숫자다 <span class="dot" title="12/25 추가"></span></a></li>
+<li><a href="#lab-job-labels"><span class="tag">Job</span> Job의 Pod에 라벨을 붙이려고 selector를 썼다 <span class="dot" title="12/25 추가"></span></a></li>
 </ol>
 </li>
 </ol>
@@ -108,6 +110,50 @@
 <div class="code" data-lang="bash"><pre><code>k create job report --image=busybox -- sh -c 'date; exit 1'   <span class="c"># 일부러 실패하는 Job</span>
 k get po -l job-name=report                                   <span class="c"># 시도한 만큼 Pod가 쌓인다</span>
 k logs &lt;pod 이름&gt;</code></pre></div></li>
+</ul>
+</article>
+
+<article class="lab" id="lab-completions-parallelism">
+<h3><span class="tag">Job</span> "총 몇 번"과 "동시에 몇 개"는 다른 숫자다 <span class="badge">12/25 추가</span></h3>
+<ul>
+<li class="situation"><p><strong>몰랐던 것</strong>: Job 설명에 숫자가 두 개 나오면 어느 쪽이 병렬 개수인지 헷갈렸다.</p></li>
+<li class="answer"><p><strong>알게 된 것</strong>: <strong>총 성공 횟수</strong>(in total)가 <code>completions</code>, <strong>동시에 도는 개수</strong>(in parallel)가 <code>parallelism</code>이다. 5번 성공해야 하고 한 번에 2개까지면 이렇게 돈다.</p>
+<div class="code"><pre><code>Pod 1  ██
+Pod 2  ██
+Pod 3    ██
+Pod 4    ██
+Pod 5      ██</code></pre></div>
+<p>한 개가 끝나 자리가 나면 다음 Pod가 뜨고, 마지막에는 남은 게 1개라 하나만 돈다.</p>
+<div class="code" data-lang="bash"><pre><code><span class="c"># COMPLETIONS 열이 5/5인지</span>
+k get job pack
+<span class="c"># 맨 아래 Events에 만들어진 순서</span>
+k describe job pack</code></pre></div></li>
+</ul>
+</article>
+
+<article class="lab" id="lab-job-labels">
+<h3><span class="tag">Job</span> Job의 Pod에 라벨을 붙이려고 selector를 썼다 <span class="badge">12/25 추가</span></h3>
+<ul>
+<li class="situation"><p><strong>몰랐던 것</strong>: Deployment처럼 <code>selector</code>와 라벨을 같이 적어야 하는 줄 알았다.</p></li>
+<li class="answer"><p><strong>알게 된 것</strong>: Pod 라벨은 <code>template.metadata.labels</code>에만 쓴다. Job의 selector는 쿠버네티스가 자동으로 만들고, 직접 쓰면 <code>`selector` not auto-generated</code>로 거부된다.</p>
+<div class="code" data-lang="yaml"><pre><code><span class="k">apiVersion</span>: batch/v1
+<span class="k">kind</span>: Job
+<span class="k">metadata</span>:
+  <span class="k">name</span>: pack
+<span class="k">spec</span>:                        <span class="c"># selector는 안 쓴다</span>
+  <span class="k">completions</span>: 5
+  <span class="k">parallelism</span>: 2
+  <span class="k">template</span>:
+    <span class="k">metadata</span>:
+      <span class="k">labels</span>:
+        <span class="k">app</span>: pack            <span class="c"># Pod에 붙는 라벨</span>
+    <span class="k">spec</span>:
+      <span class="k">restartPolicy</span>: Never
+      <span class="k">containers</span>:
+      - <span class="k">name</span>: pack
+        <span class="k">image</span>: busybox:1.36
+        <span class="k">command</span>: ["sh", "-c", "sleep 3"]</code></pre></div>
+<div class="code" data-lang="bash"><pre><code>k get po -l app=pack</code></pre></div></li>
 </ul>
 </article>
 </section>
